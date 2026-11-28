@@ -1,0 +1,53 @@
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderNotificationsViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Notifications";
+    ViewData["active"] = "Dashboard";
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Notifications</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g gm-flash"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div class="gm-page-head">
+    <div><h1 class="h-page">Notifications</h1><p class="sub">@Model.Notifications.Total in total</p></div>
+    @if (Model.Notifications.Total > 0)
+    {
+        <form method="POST" action="@Url.Action("DestroyAll", "ProviderNotification")"
+              data-gm-confirm="Every notification will be permanently removed from your account."
+              data-gm-confirm-title="Delete all notifications?" data-gm-confirm-ok="Delete all">
+            @Html.AntiForgeryToken()
+            <button class="btn b-line" style="color:var(--danger);border-color:#EED6D9"><i class="bi bi-trash"></i> Delete all</button>
+        </form>
+    }
+</div>
+<div class="card" style="margin-top:20px">
+    @if (Model.Notifications.Count > 0)
+    {
+        foreach (var n in Model.Notifications.Items)
+        {
+            <div class="nrow @(n.IsRead ? "" : "unread")" style="align-items:flex-start">
+                @await Html.PartialAsync("_NotifIcon", n.NotificationType)
+                <div style="flex:1"><b>@n.NotificationType</b><p>@n.Message</p><div class="t">@Fmt.RelativeDay(n.CreatedAt)</div></div>
+                <form method="POST" action="@Url.Action("Destroy", "ProviderNotification", new { notification = n.NotificationID })"
+                      data-gm-confirm="This notification will be removed."
+                      data-gm-confirm-title="Delete notification?" data-gm-confirm-ok="Delete">
+                    @Html.AntiForgeryToken()
+                    <button class="btn b-line sm b-icon" title="Delete"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty" style="box-shadow:none;background:transparent">
+            <div class="ic"><i class="bi bi-bell"></i></div><h3>No notifications yet</h3><p>Requests, payments and reviews will show here.</p>
+        </div>
+    }
+    <div class="gm-pager">
+        @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Notifications, Context.Request))
+    </div>
+</div>

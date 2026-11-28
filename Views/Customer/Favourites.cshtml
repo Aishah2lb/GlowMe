@@ -1,0 +1,29 @@
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.FavouritesViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Favourites";
+    ViewData["active"] = "Favourites";
+}
+
+<div class="crumbs">Home <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Favourites</b></div>
+<h1 class="h-page">Your favourite providers</h1>
+<p class="sub">@Model.Providers.Count saved @(Model.Providers.Count == 1 ? "provider" : "providers")</p>
+<div style="margin-top:20px">
+    @if (Model.Providers.Count > 0)
+    {
+        foreach (var p in Model.Providers)
+        {
+            @await Html.PartialAsync("_ProviderRow", new ProviderRowModel { Provider = p, Customer = Model.Me })
+        }
+    }
+    else
+    {
+        <div class="empty">
+            <div class="ic">@await Html.PartialAsync("_Sparkle", "sparkle")</div>
+            <h3>No favourites yet</h3>
+            <p>Save the artists you trust and find them here in one tap.</p>
+            <a class="btn b-plum" href="@Url.Action("Index", "Search")" style="margin-top:16px">Find a provider</a>
+        </div>
+    }
+</div>

@@ -1,0 +1,111 @@
+@using System.Globalization
+@using GlowMe.Data
+@inject AppDbContext Db
+@{
+    Layout = null;
+
+    ViewData["shellCss"] = "gm-provider.css";
+    ViewData["title"] ??= "GlowMe Admin";
+    var active = ViewData["active"]?.ToString() ?? "Dashboard";
+
+    var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var meId = User.IsInRole("admin") && int.TryParse(claim, out var aid) ? aid : (int?)null;
+    var me = meId is null ? null : Db.Admins.Find(meId);
+
+    var toCheck = Db.Reviews.Count(r => r.ReviewStatus == "Visible" && r.Rating <= 2);
+
+    var nav = new Dictionary<string, List<(string Label, string Url, string Icon, int? Count)>>
+    {
+        ["Overview"] = new()
+        {
+            ("Dashboard", Url.Action("Dashboard", "AdminDashboard")!, "bi-grid-1x2", null),
+            ("Reports", Url.Action("Index", "AdminReport")!, "bi-graph-up-arrow", null),
+        },
+        ["People"] = new()
+        {
+            ("Customers", Url.Action("Index", "AdminCustomer")!, "bi-person-heart", null),
+            ("Providers", Url.Action("Index", "AdminProvider")!, "bi-scissors", null),
+        },
+        ["Platform"] = new()
+        {
+            ("Categories", Url.Action("Index", "AdminCategory")!, "bi-tags", null),
+            ("Reviews", Url.Action("Index", "AdminReview")!, "bi-star", toCheck > 0 ? toCheck : null),
+            ("Subscription plans", Url.Action("Index", "AdminPlan")!, "bi-gem", null),
+            ("Bookings", Url.Action("Index", "AdminBooking")!, "bi-calendar2-week", null),
+            ("Payments", Url.Action("Index", "AdminPayment")!, "bi-cash-coin", null),
+        },
+    };
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    @await Html.PartialAsync("_Head")
+</head>
+<body class="gm-provider">
+<div class="frame">
+    <div class="shell">
+        <aside class="side">
+            <div class="brandrow">
+                <a href="@Url.Action("Dashboard", "AdminDashboard")"><img class="brand" src="~/img/logo_light.png" alt="GlowMe"></a>
+                <span class="pro">ADMIN</span>
+            </div>
+            <div class="who-card">
+                <div class="idrow">
+                    @await Html.PartialAsync("_Avatar", new GlowMe.Views.Shared.AvatarModel { Name = me?.FullName ?? "Admin", Size = 46 })
+                    <div><b>@me?.FullName</b><div class="who">@me?.AdminRole</div></div>
+                </div>
+            </div>
+            <nav class="navi">
+                @foreach (var group in nav)
+                {
+                    <div class="lbl">@group.Key</div>
+                    foreach (var (label, url, icon, count) in group.Value)
+                    {
+                        <a href="@url" class="@(active == label ? "on" : "")">
+                            <i class="bi @icon"></i>@label
+                            @if (count is not null)
+                            {
+                                <span class="count">@count</span>
+                            }
+                        </a>
+                    }
+                }
+            </nav>
+        </aside>
+        <div class="md-backdrop"></div>
+        <div class="content">
+            <header class="topbar">
+                <button type="button" class="md-burger" data-md-toggle aria-label="Menu" aria-expanded="false"><i class="bi bi-list"></i></button>
+                <div>
+                    <b style="font-family:var(--serif);font-size:17px">@active</b>
+                    <div style="font-size:11.5px;color:var(--plum-50)">GlowMe administration</div>
+                </div>
+                <span class="sp"></span>
+                <div class="chip"><i class="bi bi-calendar3"></i> @DateTime.Today.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</div>
+                <div class="gm-acct">
+                    <button type="button" class="gm-acct-btn" data-gm-acct>
+                        @await Html.PartialAsync("_Avatar", new GlowMe.Views.Shared.AvatarModel { Name = me?.FullName ?? "Admin", Size = 32 })
+                        <span class="nm">@((me?.FullName ?? "Admin").Split(' ')[0])<span class="rl">@me?.AdminRole</span></span>
+                        <i class="bi bi-chevron-down caret"></i>
+                    </button>
+                    <div class="gm-acct-menu" hidden>
+                        <div class="hd"><b>@me?.FullName</b><span>@me?.Email</span></div>
+                        <a href="@Url.Action("Edit", "AdminProfile")"><i class="bi bi-person"></i> My profile</a>
+                        <a href="@Url.Action("Index", "AdminReport")"><i class="bi bi-graph-up-arrow"></i> Reports</a>
+                        <form method="POST" action="@Url.Action("Logout", "Auth")"
+                              data-gm-confirm="You will be signed out of the GlowMe admin panel."
+                              data-gm-confirm-title="Log out?" data-gm-confirm-ok="Log out" data-gm-confirm-tone="safe">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="danger"><i class="bi bi-box-arrow-right"></i> Log out</button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+            <div class="page">
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

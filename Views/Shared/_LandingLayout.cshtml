@@ -1,0 +1,64 @@
+@{
+    Layout = null;
+    ViewData["shellCss"] = "gm-landing.css";
+    ViewData["title"] ??= "GlowMe";
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    @await Html.PartialAsync("_Head")
+</head>
+<body class="gm-landing">
+<div class="frame">
+
+    <div class="ann">
+        <span><i class="bi bi-geo-alt-fill"></i> Now serving <b>Jubail · Dammam · Al Khobar</b></span>
+        <span class="divider-dot"></span>
+        <span><i class="bi bi-shield-check"></i> Every provider is verified before going live</span>
+    </div>
+
+    <header class="nav">
+        <a href="@Url.Action("Index", "Landing")"><img class="brand" src="~/img/logo_plum.png" alt="GlowMe"></a>
+        <nav class="nav-links">
+
+            <a href="@Url.Action("Index", "Landing")" class="active">Home</a><a href="@Url.Action("Index", "Search")">Services</a><a href="@Url.Action("Index", "Search")">Providers</a><a href="@Url.Action("Type", "Register")">For professionals</a>
+        </nav>
+        <div class="d-flex align-items-center gap-3">
+            <a href="@Url.Action("Show", "Auth")" class="btn b-line">Log in</a>
+
+            <a href="@Url.Action("Index", "Search")" class="btn b-plum">Find a provider <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <button type="button" class="md-burger" data-md-toggle aria-label="Menu" aria-expanded="false"><i class="bi bi-list"></i></button>
+    </header>
+
+    @RenderBody()
+
+    <footer class="footer">
+        <div class="foot-grid">
+            <div>
+                <img class="brand brand-foot" src="~/img/logo_light.png" alt="GlowMe">
+                <p class="ab">GlowMe connects customers with independent beauty service providers in the Eastern Province — booking, payment, chat and reviews in one place.</p>
+
+            </div>
+            <div><h4>Services</h4><ul><li>Makeup</li><li>Hair Styling</li><li>Nails</li><li>Eyelashes</li><li>Eyebrows</li></ul></div>
+            <div>
+                <h4>Company</h4>
+                <ul>
+                    <li>About GlowMe</li>
+                    <li><a href="@Url.Action("Type", "Register")">Join as a provider</a></li>
+                    <li>Subscription plans</li>
+                    <li>Help center</li>
+                    <li><a href="@Url.Action("Terms", "Static")">Terms &amp; privacy</a></li>
+                </ul>
+            </div>
+            <div><h4>Contact</h4><ul><li>support@@glowme.sa</li><li>+966 13 340 0000</li><li>Jubail Industrial City</li><li>Sun–Thu, 9:00–18:00</li></ul></div>
+        </div>
+        <div class="foot-bot">
+            <span>© 2026 GlowMe · MIS 451 Capstone Project · Jubail Industrial College</span>
+            <div class="social"><span><i class="bi bi-instagram"></i></span><span><i class="bi bi-tiktok"></i></span><span><i class="bi bi-whatsapp"></i></span><span><i class="bi bi-twitter-x"></i></span></div>
+        </div>
+    </footer>
+
+</div>
+</body>
+</html>

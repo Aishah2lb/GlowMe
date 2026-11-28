@@ -1,0 +1,27 @@
+@model GlowMe.Views.Shared.FieldModel
+@{
+    var err = !ViewData.ModelState.IsValid && ViewData.ModelState[Model.Name]?.Errors.Count > 0;
+    var message = err ? ViewData.ModelState[Model.Name]!.Errors.First().ErrorMessage : null;
+}
+<div class="field">
+    <label for="@Model.Name">@Model.Label</label>
+    <div class="input @(err ? "err" : "")">
+        <i class="bi @(Model.Icon ?? "bi-pencil") lead-ic"></i>
+        <input id="@Model.Name" name="@Model.Name" type="@Model.Type" value="@Model.Value"
+               placeholder="@Model.Placeholder"
+               maxlength="@(Model.MaxLength?.ToString() ?? "")"
+               required="@Model.Required">
+        @if (err)
+        {
+            <i class="bi bi-exclamation-circle-fill tail"></i>
+        }
+    </div>
+    @if (err)
+    {
+        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@message</span></div>
+    }
+    else if (Model.Hint is not null)
+    {
+        <div class="hint n"><i class="bi bi-info-circle"></i><span>@Model.Hint</span></div>
+    }
+</div>

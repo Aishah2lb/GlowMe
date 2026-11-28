@@ -1,0 +1,158 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.BookLocationPageViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "New booking";
+    ViewData["active"] = "Search";
+
+    var provider = Model.Provider;
+    var me = Model.Me;
+    var draft = Model.Draft;
+
+    var total = Math.Round(Model.Services.Sum(s => s.Price), 2);
+    var duration = Model.Services.Sum(s => s.DurationMinutes);
+    var start = draft.Start.ToString("HH:mm");
+    var end = draft.Start.AddMinutes(duration).ToString("HH:mm");
+
+    var sel = !string.IsNullOrEmpty(Model.Form.LocationType)
+        ? Model.Form.LocationType
+        : !string.IsNullOrEmpty(draft.LocationType)
+            ? draft.LocationType
+            : provider.OffersHomeService ? "Customer home" : "Provider studio";
+
+    var avatarUrl = Img.Url(provider.ProfilePhotoURL);
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @provider.BusinessName <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>New booking</b>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <h1 class="h-page">Where should it happen?</h1>
+    <div class="stepper">
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Services</div><span class="ln2"></span>
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Date &amp; time</div><span class="ln2"></span>
+        <div class="s on"><span class="n">3</span>Location</div><span class="ln2"></span>
+        <div class="s"><span class="n">4</span>Payment</div>
+    </div>
+</div>
+
+<form method="POST" action="@Url.Action("StoreLocation", "BookingFlow", new { provider = provider.ProviderID })">
+    @Html.AntiForgeryToken()
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t">
+                <h3>Service location</h3>
+                @if (provider.OffersHomeService)
+                {
+                    <span class="chip"><i class="bi bi-house-door"></i> Home visits available</span>
+                }
+            </div>
+            @if (Err("LocationAddress") is string addrErr)
+            {
+                <div class="banner e">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div><b>Add the address before you continue</b>@provider.FirstName() needs the exact address to accept a booking outside her studio.</div>
+                </div>
+            }
+            @if (provider.OffersHomeService)
+            {
+                <label class="opt @(sel == "Customer home" ? "sel" : "")">
+                    <input class="gm-input loc-radio" type="radio" name="LocationType" value="Customer home"
+                           data-addr="@me.Address" data-need="1" checked="@(sel == "Customer home")">
+                    <span class="ic"><i class="bi bi-house-door"></i></span>
+                    <div><b>My home</b><p>@provider.FirstName() travels to your address. Included for distances up to 15 km.</p></div>
+                    <span class="radio @(sel == "Customer home" ? "on" : "")"></span>
+                </label>
+            }
+            <label class="opt @(sel == "Provider studio" ? "sel" : "")">
+                <input class="gm-input loc-radio" type="radio" name="LocationType" value="Provider studio"
+                       data-addr="@provider.Address" data-need="0" checked="@(sel == "Provider studio")">
+                <span class="ic"><i class="bi bi-shop"></i></span>
+                <div><b>@provider.FirstName()'s studio</b><p>@provider.District(), @provider.City.</p></div>
+                <span class="radio @(sel == "Provider studio" ? "on" : "")"></span>
+            </label>
+            <label class="opt @(sel == "Other location" ? "sel" : "")">
+                <input class="gm-input loc-radio" type="radio" name="LocationType" value="Other location"
+                       data-addr="" data-need="1" checked="@(sel == "Other location")">
+                <span class="ic"><i class="bi bi-geo"></i></span>
+                <div><b>Another location</b><p>A hotel, a wedding hall or any address you agree on together.</p></div>
+                <span class="radio @(sel == "Other location" ? "on" : "")"></span>
+            </label>
+
+            <div class="banner n" style="text-align:left">
+                <i class="bi bi-clock-history"></i>
+                <div>
+                    <b>The time you picked works for all three options</b>
+                    @provider.FirstName() sets one set of working hours, and the slot you chose (@start–@end) is free in all of them.
+                    Changing the location here does not change the time@(provider.OffersHomeService ? ", and for a home visit she travels up to 15 km with the travel included in the price" : "").
+                </div>
+            </div>
+
+            <div class="field" id="addrField">
+                <label for="LocationAddress">Address for the appointment</label>
+                <div class="input @(Err("LocationAddress") is not null ? "err" : "")">
+                    <i class="bi bi-geo-alt"></i>
+                    <input id="LocationAddress" name="LocationAddress" type="text" maxlength="250"
+                           placeholder="Street, district, building and city"
+                           value="@(Model.Form.LocationAddress ?? draft.Address ?? me.Address)">
+                </div>
+                @if (Err("LocationAddress") is string e1)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div>
+                }
+            </div>
+            <div class="field">
+                <label for="Notes">Notes for the provider (optional)</label>
+                <textarea class="ta" id="Notes" name="Notes" maxlength="500" style="height:76px"
+                          placeholder="Anything @provider.FirstName() should know before the appointment">@(Model.Form.Notes ?? draft.Notes)</textarea>
+            </div>
+        </div>
+
+        <aside class="card sum">
+            <h3>Your booking</h3>
+            <div style="display:flex;align-items:center;gap:11px;margin:14px 0 8px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:44px;height:44px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 44 })
+                }
+                <div>
+                    <b style="font-size:14.5px">@provider.BusinessName</b>
+                    <div class="stars"><i class="bi bi-star-fill"></i><em>@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) · @provider.City</em></div>
+                </div>
+            </div>
+            @foreach (var s in Model.Services)
+            {
+                <div class="line"><span>@s.ServiceName · @s.DurationMinutes min</span><b>SAR @s.Price.ToString("N0", CultureInfo.InvariantCulture)</b></div>
+            }
+            <div class="line"><span><i class="bi bi-calendar2-check"></i> @Fmt.LongDate(draft.Date)</span><b>@start – @end</b></div>
+            <div class="line tot"><span>Total</span><span>SAR @total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            <button type="submit" class="btn b-plum wide" style="margin-top:18px">Continue to payment</button>
+            <div class="note">
+                <i class="bi bi-shield-check"></i>
+                <span>Your booking is only confirmed once @provider.FirstName() accepts it. The deposit is refunded if she rejects the request.</span>
+            </div>
+        </aside>
+    </div>
+</form>
+<script>
+  (function () {
+    var radios = Array.prototype.slice.call(document.querySelectorAll('.loc-radio'));
+    var field = document.getElementById('addrField'), input = document.getElementById('LocationAddress');
+    function sync() {
+      var r = radios.filter(function(x){return x.checked;})[0]; if (!r) return;
+      radios.forEach(function(x){ x.closest('.opt').classList.toggle('sel', x.checked); var rd = x.closest('.opt').querySelector('.radio'); if(rd) rd.classList.toggle('on', x.checked); });
+      if (r.dataset.need === '0') { field.style.display='none'; }
+      else { field.style.display=''; input.value = input.value && input.dataset.touched==='1' ? input.value : (r.dataset.addr||''); }
+    }
+    input.addEventListener('input', function(){ input.dataset.touched='1'; });
+    radios.forEach(function(r){ r.addEventListener('change', sync); }); sync();
+  })();
+</script>

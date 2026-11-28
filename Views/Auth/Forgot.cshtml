@@ -1,0 +1,51 @@
+@using GlowMe.Support
+@model GlowMe.ViewModels.Auth.ForgotPasswordViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Reset your password";
+    ViewData["sidePhoto"] = "categories/lashes.jpeg";
+
+    var emailError = ViewData.ModelState["Email"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+@section topbar {
+    <span>Need help? <b><a href="mailto:@GlowMeOptions.SupportEmail">Contact support</a></b></span>
+}
+
+@section side {
+    <div>
+        <h2>Forgot your<br>password?</h2>
+        <p class="lead">It happens. Enter the email you used to register and we will send you a secure link to set a new password.</p>
+        <ul>
+            <li><span class="k"><i class="bi bi-envelope"></i></span><div><b>Check your inbox</b><span>The link arrives within a minute</span></div></li>
+            <li><span class="k"><i class="bi bi-clock-history"></i></span><div><b>Valid for 60 minutes</b><span>After that, just ask for a new one</span></div></li>
+            <li><span class="k"><i class="bi bi-shield-check"></i></span><div><b>Only you can use it</b><span>The link can be opened a single time</span></div></li>
+        </ul>
+    </div>
+}
+
+<div class="form-wrap">
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Password reset</span>
+    <h1>Reset your password</h1>
+    <p class="sub">Enter the email address linked to your GlowMe account and we will send you a link to create a new password.</p>
+    <form method="POST" action="@Url.Action("Email", "PasswordReset")">
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="Email">Email address</label>
+            <div class="input @(emailError is not null ? "err" : "")">
+                <i class="bi bi-envelope lead-ic"></i>
+                <input id="Email" name="Email" type="email" required maxlength="150" placeholder="name@@example.com" value="@Model.Email">
+                @if (emailError is not null)
+                {
+                    <i class="bi bi-exclamation-circle-fill tail"></i>
+                }
+            </div>
+            @if (emailError is not null)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@emailError</span></div>
+            }
+        </div>
+        <div class="row-btns"><button type="submit" class="btn b-plum">Send reset link <i class="bi bi-arrow-right"></i></button></div>
+    </form>
+    <p class="foot-note">Remembered it? <a href="@Url.Action("Show", "Auth")">Back to log in</a></p>
+</div>

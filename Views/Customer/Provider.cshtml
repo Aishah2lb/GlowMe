@@ -1,0 +1,309 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.ProviderProfileViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = Model.Provider.BusinessName;
+    ViewData["active"] = "Search";
+
+    var provider = Model.Provider;
+    var me = Model.Me;
+    var avatarUrl = Img.Url(provider.ProfilePhotoURL);
+    var reviewCount = Model.VisibleCount;
+    var tab = Model.Tab;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    Search <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>@provider.BusinessName</b>
+</div>
+
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+
+<div class="cover"><img src="@Url.Content(provider.CardImage() ?? "~/img/categories/makeup.jpeg")" alt="@provider.BusinessName"><div class="veil"></div></div>
+<div class="phead">
+    @if (avatarUrl is not null)
+    {
+        <img class="av" src="@Url.Content(avatarUrl)" alt="@provider.FullName">
+    }
+    else
+    {
+        @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 108, Class = "av" })
+    }
+    <div style="flex:1;padding-bottom:8px">
+        <div style="display:flex;align-items:center;gap:12px">
+            <h2>@provider.BusinessName</h2>
+            @if ((provider.AverageRating ?? 0) >= 4.8m)
+            {
+                <span class="chip rose">Top rated</span>
+            }
+        </div>
+        <div style="font-size:13.5px;color:var(--plum-50);margin-top:5px">
+            @provider.FullName · @provider.District(), @provider.City@(Model.Dist is not null ? " · " + Model.Dist + " km from you" : "")
+        </div>
+        <div class="stars" style="margin-top:8px">
+            @await Html.PartialAsync("_Stars", new StarsModel
+            {
+                Rating = provider.AverageRating ?? 0,
+                Label = (provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)
+                        + " · " + reviewCount + " reviews · " + Model.Completed + " bookings completed",
+            })
+        </div>
+    </div>
+    <div style="display:flex;gap:10px;padding-bottom:8px">
+        @if (me is not null)
+        {
+            <form method="POST" action="@Url.Action("Toggle", "Favourite", new { provider = provider.ProviderID })">
+                @Html.AntiForgeryToken()
+                <button class="btn b-line" type="submit">
+                    <i class="bi @(Model.IsFav ? "bi-heart-fill" : "bi-heart")"></i> @(Model.IsFav ? "Saved" : "Save")
+                </button>
+            </form>
+            <a class="btn b-line" href="#" data-gm-chat-open="@provider.ProviderID" data-gm-chat-name="@provider.BusinessName">
+                <i class="bi bi-chat-dots"></i> Message
+            </a>
+        }
+        else
+        {
+            <a class="btn b-line" href="@Url.Action("Show", "Auth")"><i class="bi bi-heart"></i> Save</a>
+            <a class="btn b-line" href="@Url.Action("Show", "Auth")"><i class="bi bi-chat-dots"></i> Message</a>
+        }
+    </div>
+</div>
+
+<div class="tabs">
+    <a href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "services" })" class="@(tab == "services" ? "on" : "")">Services</a>
+    <a href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "portfolio" })" class="@(tab == "portfolio" ? "on" : "")">Portfolio</a>
+    <a href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "reviews" })" class="@(tab == "reviews" ? "on" : "")">Reviews (@reviewCount)</a>
+    <a href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "about" })" class="@(tab == "about" ? "on" : "")">About</a>
+</div>
+
+@if (tab == "reviews")
+{
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t"><h3>What customers wrote</h3><span class="chip">Only completed bookings</span></div>
+            <div style="display:flex;gap:30px;align-items:center;background:var(--rose-12);border-radius:var(--r);padding:20px 24px;margin-bottom:8px">
+                <div style="text-align:center">
+                    <div style="font-family:var(--serif);font-size:46px;font-weight:600;line-height:1">@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</div>
+                    <div class="stars">@await Html.PartialAsync("_Stars", new StarsModel { Rating = provider.AverageRating ?? 0 })</div>
+                    <div style="font-size:12px;color:var(--plum-50);margin-top:6px">@reviewCount reviews</div>
+                </div>
+                <div style="flex:1">
+                    @foreach (var b in Model.Breakdown)
+                    {
+                        <div style="display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--plum-50);margin-bottom:6px">
+                            <span>@b.Key stars</span>
+                            <span style="flex:1;height:7px;border-radius:4px;background:#fff;overflow:hidden">
+                                <i style="display:block;height:100%;width:@(b.Value.Pct)%;background:var(--rose)"></i>
+                            </span>
+                            <span>@b.Value.Count</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (Model.Reviews.Count > 0)
+            {
+                foreach (var r in Model.Reviews.Items)
+                {
+                    <div class="rev">
+                        <div class="top">
+                            @if (!string.IsNullOrEmpty(r.Booking!.Customer!.ProfilePhotoURL))
+                            {
+                                <img src="@Url.Content(Img.Url(r.Booking.Customer.ProfilePhotoURL)!)" alt="@r.Booking.Customer.FullName">
+                            }
+                            else
+                            {
+                                @await Html.PartialAsync("_Avatar", new AvatarModel { Name = r.Booking.Customer.FullName, Size = 46 })
+                            }
+                            <div>
+                                <b>@r.Booking.Customer.FullName</b>
+                                <div class="meta">@string.Join(" + ", r.Booking.Services.Select(s => s.ServiceName)) · @Fmt.LongDate(r.CreatedAt)</div>
+                            </div>
+                            <div class="stars" style="margin-left:auto">@await Html.PartialAsync("_Stars", new StarsModel { Rating = r.Rating })</div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(r.Comment))
+                        {
+                            <p>@r.Comment</p>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <p style="color:var(--plum-50);font-size:14px">No reviews yet.</p>
+            }
+            <div class="gm-pager">
+                @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Reviews, Context.Request))
+            </div>
+        </div>
+        <aside class="card sum">
+            <h3>Book with @provider.FirstName()</h3>
+            <p style="font-size:13.5px;color:var(--plum-70);margin-top:8px">
+                Services start from SAR @((provider.MinActivePrice() ?? 0).ToString("N0", CultureInfo.InvariantCulture)).
+                Pick your services in the Services tab to see the free slots.
+            </p>
+            <div class="line" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><span>Accepted bookings</span><b>@Model.AcceptedPct%</b></div>
+            <div class="line"><span>Home visits</span><b>@(provider.OffersHomeService ? "Yes, up to 15 km" : "Studio only")</b></div>
+            <a class="btn b-plum wide" style="margin-top:16px"
+               href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "services" })">Choose services</a>
+        </aside>
+    </div>
+}
+else if (tab == "portfolio")
+{
+    <div class="card">
+        <div class="sec-t"><h3>Previous work</h3><span style="font-size:13px;color:var(--plum-50)">@Model.Portfolio.Count photos</span></div>
+        <div class="gal4" style="grid-template-columns:repeat(4,1fr)">
+            @if (Model.Portfolio.Count > 0)
+            {
+                foreach (var ph in Model.Portfolio)
+                {
+                    <figure style="margin:0"><img src="@Url.Content(ph.Url())" alt="@ph.Caption" style="width:100%;height:180px;border-radius:var(--r)"></figure>
+                }
+            }
+            else
+            {
+                <p style="color:var(--plum-50)">No photos yet.</p>
+            }
+        </div>
+    </div>
+}
+else if (tab == "about")
+{
+    <div class="card">
+        <h3>About @provider.BusinessName</h3>
+        <p style="color:var(--plum-70);font-size:14.5px;line-height:1.8;margin-top:12px">
+            @(string.IsNullOrEmpty(provider.Bio) ? "This provider has not added a bio yet." : provider.Bio)
+        </p>
+        <div class="line" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><span>City</span><b>@provider.City</b></div>
+        <div class="line"><span>Home visits</span><b>@(provider.OffersHomeService ? "Yes, up to 15 km" : "Studio only")</b></div>
+        <div class="line"><span>Categories</span><b>@string.Join(", ", Model.Cats)</b></div>
+    </div>
+}
+else
+{
+    <form method="POST" action="@Url.Action("Services", "BookingFlow", new { provider = provider.ProviderID })" id="bookForm">
+        @Html.AntiForgeryToken()
+        <div class="cols-book">
+            <div>
+                <div class="card">
+                    <div class="sec-t"><h3>Choose your services</h3><span class="chip" id="sumChip">Select one or more</span></div>
+                    @if (ViewData.ModelState["services"]?.Errors.FirstOrDefault()?.ErrorMessage is string svcErr)
+                    {
+                        <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@svcErr</b></div></div>
+                    }
+                    @foreach (var s in Model.Services)
+                    {
+                        <label class="srv">
+                            <input class="gm-input srv-check" type="checkbox" name="services" value="@s.ServiceID"
+                                   data-name="@s.ServiceName" data-dur="@s.DurationMinutes" data-price="@s.Price">
+                            <span class="box"><i class="bi bi-check-lg"></i></span>
+                            <div>
+                                <b>@s.ServiceName</b>
+                                <span>@s.DurationMinutes min@(!string.IsNullOrEmpty(s.Description) ? " · " + s.Description : "")</span>
+                            </div>
+                            <span class="price">SAR @s.Price.ToString("N0", CultureInfo.InvariantCulture)</span>
+                        </label>
+                    }
+                    @if (provider.OffersHomeService)
+                    {
+                        <div class="banner n">
+                            <i class="bi bi-house-door"></i>
+                            <div><b>Home visits available</b>@provider.FirstName() travels to customers within 15 km. Travel is included in the price.</div>
+                        </div>
+                    }
+                    <div class="banner g" id="fitBanner" hidden><i class="bi bi-check-circle-fill"></i><div><b>These services fit in one appointment</b><span id="fitText"></span></div></div>
+                </div>
+
+                <div class="gm-next-bar">
+                    <div class="t"><b>Step 1 of 4 · Services</b><span id="nextHint">Pick at least one service to continue.</span></div>
+                    @if (me is not null)
+                    {
+                        <button type="submit" class="btn b-dis" id="continueBtn" disabled>Next: date &amp; time <i class="bi bi-arrow-right"></i></button>
+                    }
+                    else
+                    {
+                        <a class="btn b-plum" href="@Url.Action("Show", "Auth")">Log in to book <i class="bi bi-arrow-right"></i></a>
+                    }
+                </div>
+                <div class="card" style="margin-top:20px">
+                    <div class="sec-t">
+                        <h3>Previous work</h3>
+                        <a href="@Url.Action("Show", "ProviderProfile", new { provider = provider.ProviderID, tab = "portfolio" })"
+                           style="font-size:13px;color:var(--rose);font-weight:700">See all @Model.Portfolio.Count photos</a>
+                    </div>
+                    <div class="gal4">
+                        @foreach (var ph in Model.Portfolio.Take(4))
+                        {
+                            <img src="@Url.Content(ph.Url())" alt="@ph.Caption">
+                        }
+                    </div>
+                </div>
+            </div>
+            <aside class="card sum">
+                <h3>Your booking</h3>
+                <div id="sumEmpty" class="empty" style="box-shadow:none;padding:30px 10px;background:transparent">
+                    <div class="ic" style="width:64px;height:64px;font-size:24px"><i class="bi bi-bag"></i></div>
+                    <p style="font-size:13.5px">No service selected yet.<br>Pick a service to see the price and the free slots.</p>
+                </div>
+                <div id="sumFilled" hidden>
+                    <div style="display:flex;align-items:center;gap:11px;margin:14px 0 8px">
+                        @if (avatarUrl is not null)
+                        {
+                            <img src="@Url.Content(avatarUrl)" style="width:44px;height:44px;border-radius:50%" alt="@provider.FullName">
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 44 })
+                        }
+                        <div>
+                            <b style="font-size:14.5px">@provider.BusinessName</b>
+                            <div class="stars"><i class="bi bi-star-fill"></i><em>@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) · @provider.City</em></div>
+                        </div>
+                    </div>
+                    <div id="sumLines"></div>
+                    <div class="line tot"><span>Services total</span><span id="sumTotal">SAR 0.00</span></div>
+                </div>
+                <div class="note">
+                    <i class="bi bi-shield-check"></i>
+                    <span>Nothing is charged here. You pay on the last step, and only once @provider.FirstName() accepts the request.</span>
+                </div>
+            </aside>
+        </div>
+    </form>
+    <script>
+      (function () {
+        var checks = Array.prototype.slice.call(document.querySelectorAll('.srv-check'));
+        var chip = document.getElementById('sumChip'), empty = document.getElementById('sumEmpty'), filled = document.getElementById('sumFilled');
+        var lines = document.getElementById('sumLines'), totalEl = document.getElementById('sumTotal'), btn = document.getElementById('continueBtn');
+        var fit = document.getElementById('fitBanner'), fitText = document.getElementById('fitText');
+        var nextHint = document.getElementById('nextHint');
+        function money(n){ return 'SAR ' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+        function update() {
+          var sel = checks.filter(function(c){return c.checked;});
+          var total = 0, dur = 0, html = '';
+          sel.forEach(function(c){ var p = parseFloat(c.dataset.price), d = parseInt(c.dataset.dur,10);
+            total += p; dur += d; html += '<div class="line"><span>'+c.dataset.name+' · '+d+' min</span><b>SAR '+p.toLocaleString('en-US')+'</b></div>'; });
+          sel.forEach(function(c){ c.closest('.srv').classList.toggle('on', c.checked); });
+          if (sel.length) {
+            empty.hidden = true; filled.hidden = false; lines.innerHTML = html; totalEl.textContent = money(total);
+            chip.textContent = sel.length + ' selected · ' + dur + ' min'; chip.classList.add('on');
+            btn.disabled = false; btn.classList.remove('b-dis'); btn.classList.add('b-plum');
+            if (nextHint) nextHint.textContent = sel.length + ' selected · ' + dur + ' min · ' + money(total) + ' — nothing is charged yet.';
+            if (sel.length >= 2) { fit.hidden = (dur > 480); fitText.textContent = sel.length + ' services take ' + dur + ' minutes together — short enough for one appointment.'; }
+            else { fit.hidden = true; }
+          } else {
+            empty.hidden = false; filled.hidden = true; chip.textContent = 'Select one or more'; chip.classList.remove('on');
+            btn.disabled = true; btn.classList.add('b-dis'); btn.classList.remove('b-plum'); fit.hidden = true;
+            if (nextHint) nextHint.textContent = 'Pick at least one service to continue.';
+          }
+        }
+        checks.forEach(function(c){ c.addEventListener('change', update); }); update();
+      })();
+    </script>
+}

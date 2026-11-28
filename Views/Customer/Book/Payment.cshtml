@@ -1,0 +1,154 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.BookPaymentViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "New booking";
+    ViewData["active"] = "Search";
+
+    var provider = Model.Provider;
+    var draft = Model.Draft;
+
+    var duration = Model.Services.Sum(s => s.DurationMinutes);
+    var start = draft.Start.ToString("HH:mm");
+    var end = draft.Start.AddMinutes(duration).ToString("HH:mm");
+    var remaining = Math.Round(Model.Total - Model.Deposit, 2);
+
+    var optSel = !string.IsNullOrEmpty(draft.PaymentOption) ? draft.PaymentOption : "Deposit";
+    var methodSel = !string.IsNullOrEmpty(draft.Method) ? draft.Method : "Mada";
+    var avatarUrl = Img.Url(provider.ProfilePhotoURL);
+
+    var methods = new Dictionary<string, string>
+    {
+        ["Mada"] = "mada",
+        ["Credit card"] = "VISA",
+        ["Apple Pay"] = "<i class=\"bi bi-apple\"></i> Pay",
+        ["STC Pay"] = "stc pay",
+    };
+    var methodLabels = new Dictionary<string, string>
+    {
+        ["Mada"] = "Mada debit card",
+        ["Credit card"] = "Credit card",
+        ["Apple Pay"] = "Apple Pay",
+        ["STC Pay"] = "stc pay",
+    };
+
+    var vat = Money.Vat(Model.Total);
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @provider.BusinessName <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>New booking</b>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <h1 class="h-page">How would you like to pay?</h1>
+    <div class="stepper">
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Services</div><span class="ln2"></span>
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Date &amp; time</div><span class="ln2"></span>
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Location</div><span class="ln2"></span>
+        <div class="s on"><span class="n">4</span>Payment</div>
+    </div>
+</div>
+
+<form method="POST" action="@Url.Action("StorePayment", "BookingFlow", new { provider = provider.ProviderID })">
+    @Html.AntiForgeryToken()
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t"><h3>Payment option</h3><span class="chip">Refunded if @provider.FirstName() rejects</span></div>
+            @if (Err("PaymentOption") is string optErr)
+            {
+                <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@optErr</b></div></div>
+            }
+            <label class="opt @(optSel == "Deposit" ? "sel" : "")">
+                <input class="gm-input opt-radio" type="radio" name="PaymentOption" value="Deposit" required checked="@(optSel == "Deposit")">
+                <span class="ic"><i class="bi bi-wallet2"></i></span>
+                <div>
+                    <b>Pay a deposit now — SAR @Model.Deposit.ToString("N2", CultureInfo.InvariantCulture)</b>
+                    <p>25% today to confirm the request. The rest (SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)) is paid after the service.</p>
+                </div>
+                <span class="radio @(optSel == "Deposit" ? "on" : "")"></span>
+            </label>
+            <label class="opt @(optSel == "Full" ? "sel" : "")">
+                <input class="gm-input opt-radio" type="radio" name="PaymentOption" value="Full" required checked="@(optSel == "Full")">
+                <span class="ic"><i class="bi bi-cash-coin"></i></span>
+                <div>
+                    <b>Pay the full amount — SAR @Model.Total.ToString("N2", CultureInfo.InvariantCulture)</b>
+                    <p>Settle everything now and pay nothing on the day.</p>
+                </div>
+                <span class="radio @(optSel == "Full" ? "on" : "")"></span>
+            </label>
+
+            <div class="sec-t" style="margin-top:26px"><h3>Payment method</h3></div>
+            @if (Err("PaymentMethod") is string methodErr)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@methodErr</span></div>
+            }
+            <div class="pay-grid">
+                @foreach (var m in methods)
+                {
+                    <label class="pm @(methodSel == m.Key ? "sel" : "")">
+                        <input class="gm-input" type="radio" name="PaymentMethod" value="@m.Key" required checked="@(methodSel == m.Key)">
+                        <span class="logo">@Html.Raw(m.Value)</span> @methodLabels[m.Key]
+                        <span class="radio @(methodSel == m.Key ? "on" : "")" style="margin-left:auto"></span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <aside class="card sum">
+            <h3>Your booking</h3>
+            <div style="display:flex;align-items:center;gap:11px;margin:14px 0 8px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:44px;height:44px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 44 })
+                }
+                <div>
+                    <b style="font-size:14.5px">@provider.BusinessName</b>
+                    <div class="stars"><i class="bi bi-star-fill"></i><em>@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) · @provider.City</em></div>
+                </div>
+            </div>
+            @foreach (var s in Model.Services)
+            {
+                <div class="line"><span>@s.ServiceName · @s.DurationMinutes min</span><b>SAR @s.Price.ToString("N0", CultureInfo.InvariantCulture)</b></div>
+            }
+            <div class="line"><span><i class="bi bi-calendar2-check"></i> @Fmt.LongDate(draft.Date)</span><b>@start – @end</b></div>
+            <div class="line"><span><i class="bi bi-geo-alt"></i> @draft.LocationType</span><b>@(draft.Address.Length > 24 ? draft.Address[..24] + "…" : draft.Address)</b></div>
+            <div class="line tot"><span>Total</span><span>SAR @Model.Total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            <div class="money">
+                <div class="r"><span>Services total (excl. VAT)</span><span>SAR @vat.Net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>VAT @Money.RatePercent()</span><span>SAR @vat.Vat.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span id="todayLabel">Deposit today (25%)</span><span id="todayAmt">SAR @Model.Deposit.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>Remaining after the service</span><span id="remAmt">SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r big"><span>Total (incl. VAT)</span><span>SAR @Model.Total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            </div>
+            <button type="submit" class="btn b-plum wide" style="margin-top:18px">Continue to card details</button>
+            <div class="note">
+                <i class="bi bi-shield-check"></i>
+                <span>Your booking is only confirmed once @provider.FirstName() accepts it. The deposit is refunded if she rejects the request.</span>
+            </div>
+        </aside>
+    </div>
+</form>
+<script>
+  (function () {
+    var radios = Array.prototype.slice.call(document.querySelectorAll('.opt-radio'));
+    var total = @Model.Total.ToString(CultureInfo.InvariantCulture), deposit = @Model.Deposit.ToString(CultureInfo.InvariantCulture);
+    var todayLabel = document.getElementById('todayLabel'), todayAmt = document.getElementById('todayAmt'), remAmt = document.getElementById('remAmt');
+    function money(n){ return 'SAR ' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+    function sync() {
+      var r = radios.filter(function(x){return x.checked;})[0]; if (!r) return;
+      radios.forEach(function(x){ x.closest('.opt').classList.toggle('sel', x.checked); var rd=x.closest('.opt').querySelector('.radio'); if(rd) rd.classList.toggle('on', x.checked); });
+      if (r.value === 'Full') { todayLabel.textContent='Paid today (full)'; todayAmt.textContent=money(total); remAmt.textContent=money(0); }
+      else { todayLabel.textContent='Deposit today (25%)'; todayAmt.textContent=money(deposit); remAmt.textContent=money(total-deposit); }
+    }
+    document.querySelectorAll('.pm input').forEach(function(x){ x.addEventListener('change', function(){ document.querySelectorAll('.pm').forEach(function(pm){ var i=pm.querySelector('input'); pm.classList.toggle('sel', i.checked); var rd=pm.querySelector('.radio'); if(rd) rd.classList.toggle('on', i.checked); }); }); });
+    radios.forEach(function(r){ r.addEventListener('change', sync); }); sync();
+  })();
+</script>

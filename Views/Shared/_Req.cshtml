@@ -1,0 +1,58 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model Booking
+@{
+    var b = Model;
+    var cust = b.Customer!;
+    var curl = Img.Url(cust.ProfilePhotoURL);
+    var start = Fmt.Time(b.StartTime);
+    var end = Fmt.Time(b.EndTime);
+    var dur = (int)(b.EndTime - b.StartTime).TotalMinutes;
+
+    var paid = b.Payments
+        .Where(p => (p.PaymentType == "Deposit" || p.PaymentType == "Full payment") && p.PaymentStatus == "Paid")
+        .Sum(p => p.Amount);
+
+    var deadline = b.CreatedAt.AddHours(GlowMeOptions.DecisionHours);
+    var hoursLeft = Math.Max(0, (int)Math.Floor((deadline - DateTime.Now).TotalHours));
+
+    var locLabel = b.LocationType == "Customer home" ? "Customer home"
+        : b.LocationType == "Provider studio" ? "Your studio" : "Other location";
+}
+<article class="req">
+    <div class="head">
+        @if (curl is not null)
+        {
+            <img src="@Url.Content(curl)" alt="@cust.FullName">
+        }
+        else
+        {
+            @await Html.PartialAsync("_Avatar", new AvatarModel { Name = cust.FullName, Size = 48 })
+        }
+        <div>
+            <h3><a href="@Url.Action("Show", "ProviderRequest", new { booking = b.BookingID })">@cust.FullName</a></h3>
+            <div class="who">Booking @b.Ref() · requested @b.CreatedAt.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture)</div>
+        </div>
+        <span class="pill-status s-pending" style="margin-left:auto"><i class="bi bi-hourglass-split"></i> Pending</span>
+    </div>
+    <div class="grid">
+        <div class="cell"><div class="k">Services</div><div class="v">@string.Join(" + ", b.Services.Select(s => s.ServiceName)) · @dur min</div></div>
+        <div class="cell"><div class="k">Date &amp; time</div><div class="v">@b.BookingDate.ToString("ddd d MMM", CultureInfo.InvariantCulture) · @start – @end</div></div>
+        <div class="cell"><div class="k">Location</div><div class="v">@locLabel · @b.LocationAddress.Split(',')[0]</div></div>
+        <div class="cell">
+            <div class="k">Total / paid</div>
+            <div class="v">
+                SAR @b.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)
+                <span style="font-weight:600;color:var(--ok)">· SAR @paid.ToString("N2", CultureInfo.InvariantCulture) paid</span>
+            </div>
+        </div>
+    </div>
+    <div class="actions">
+        <span class="left"><i class="bi bi-hourglass-split"></i> Reply within @hoursLeft h</span>
+        <a class="btn b-line sm" href="#" data-gm-chat-open="@cust.CustomerID"><i class="bi bi-chat-dots"></i> Message</a>
+        <a class="btn b-danger sm" href="@Url.Action("Show", "ProviderRequest", new { booking = b.BookingID, open = "reject" })">Reject</a>
+        <a class="btn b-plum sm" href="@Url.Action("Show", "ProviderRequest", new { booking = b.BookingID, open = "accept" })">Accept request</a>
+    </div>
+</article>

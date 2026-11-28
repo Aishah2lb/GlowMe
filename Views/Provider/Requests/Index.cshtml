@@ -1,0 +1,130 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderRequestsViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Requests";
+    ViewData["active"] = "Requests";
+
+    var activeFilters = new object?[] { Model.From, Model.To, Model.Q.Length > 0 ? Model.Q : null }
+        .Count(v => v is not null);
+
+    var hasFilter = Model.From is not null || Model.To is not null || Model.Q.Length > 0;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Requests</b></div>
+<div class="gm-page-head">
+    <div>
+        <h1 class="h-page">Booking requests</h1>
+        <p class="sub">@Model.Counts["pending"] pending · @Model.AcceptedThisMonth accepted this month · @Model.RejectedThisMonth rejected</p>
+    </div>
+    <div class="seg">
+        <a href="@Url.Action("Index", "ProviderRequest", new { tab = "pending" })" class="@(Model.Tab == "pending" ? "on" : "")">Pending (@Model.Counts["pending"])</a>
+        <a href="@Url.Action("Index", "ProviderRequest", new { tab = "accepted" })" class="@(Model.Tab == "accepted" ? "on" : "")">Accepted</a>
+        <a href="@Url.Action("Index", "ProviderRequest", new { tab = "completed" })" class="@(Model.Tab == "completed" ? "on" : "")">Completed</a>
+        <a href="@Url.Action("Index", "ProviderRequest", new { tab = "rejected" })" class="@(Model.Tab == "rejected" ? "on" : "")">Rejected</a>
+    </div>
+</div>
+
+<details class="gm-filters" open="@(activeFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filters</span>
+        @if (activeFilters > 0)
+        {
+            <span class="count">@activeFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "ProviderRequest")">
+            <div class="row">
+                <input type="hidden" name="tab" value="@Model.Tab">
+                <div class="field">
+                    <label for="f_from">Appointment from</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_from" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")"></div>
+                </div>
+                <div class="field">
+                    <label for="f_to">Appointment to</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_to" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")"></div>
+                </div>
+                <div class="field">
+                    <label for="f_q">Customer</label>
+                    <div class="input"><i class="bi bi-search"></i><input id="f_q" type="text" name="q" value="@Model.Q" placeholder="Search by name"></div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "ProviderRequest", new { tab = Model.Tab })">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </a>
+            </div>
+        </form>
+    </div>
+</details>
+
+@if (Model.Tab == "pending" && Model.Bookings.Count > 0)
+{
+    <div class="banner n">
+        <i class="bi bi-lightning-charge-fill"></i>
+        <div><b>Answer quickly to keep your ranking</b>Requests you leave for more than 24 hours are cancelled automatically and the customer is refunded.</div>
+    </div>
+}
+
+@if (Model.Bookings.Count == 0)
+{
+    <div class="empty" style="margin-top:24px">
+        <div class="ic"><i class="bi bi-inbox"></i></div>
+        <h3>No @Model.Tab requests @(hasFilter ? "match these filters" : "right now")</h3>
+        <p>New requests appear here and you get a notification straight away.</p>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:24px">
+            <a class="btn b-plum" href="@Url.Action("Index", "ProviderSchedule")"><i class="bi bi-calendar2-range"></i> Open more slots</a>
+            <a class="btn b-line" href="@Url.Action("Index", "ProviderPortfolio")"><i class="bi bi-images"></i> Add work to your portfolio</a>
+        </div>
+    </div>
+}
+else if (Model.Tab == "pending")
+{
+    <div class="gm-req-grid">
+        @foreach (var b in Model.Bookings)
+        {
+            @await Html.PartialAsync("_Req", b)
+        }
+    </div>
+}
+else
+{
+    <div class="gm-req-grid">
+        @foreach (var b in Model.Bookings)
+        {
+            var start = Fmt.Time(b.StartTime);
+            var end = Fmt.Time(b.EndTime);
+            <article class="req">
+                <div class="head">
+                    @await Html.PartialAsync("_Avatar", new AvatarModel
+                    {
+                        Name = b.Customer!.FullName,
+                        Size = 40,
+                        Url = b.Customer.ProfilePhotoURL,
+                    })
+                    <div>
+                        <h3><a href="@Url.Action("BookingShow", "ProviderRequest", new { booking = b.BookingID })">@b.Customer.FullName</a></h3>
+                        <div class="who">@b.Ref() · @b.BookingDate.ToString("ddd d MMM", CultureInfo.InvariantCulture)</div>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="cell"><div class="k">Services</div><div class="v">@string.Join(" + ", b.Services.Select(s => s.ServiceName))</div></div>
+                    <div class="cell"><div class="k">Time</div><div class="v">@start – @end</div></div>
+                    <div class="cell"><div class="k">Total</div><div class="v">SAR @b.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</div></div>
+                </div>
+                <div class="actions">
+                    <span class="left">
+                        @await Html.PartialAsync("_Status", new StatusModel { Status = b.BookingStatus, Shell = "provider" })
+                    </span>
+                    <a class="btn b-line sm" href="@Url.Action("BookingShow", "ProviderRequest", new { booking = b.BookingID })">Open</a>
+                </div>
+            </article>
+        }
+    </div>
+}

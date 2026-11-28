@@ -1,0 +1,129 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderReviewsViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Reviews";
+    ViewData["active"] = "Reviews";
+
+    var me = Model.Me;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Reviews</b></div>
+<div class="gm-page-head">
+    <div>
+        <h1 class="h-page">Your reviews</h1>
+        <p class="sub">
+            @Model.Count visible @(Model.Count == 1 ? "review" : "reviews") ·
+            average @((me.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) / 5
+        </p>
+    </div>
+</div>
+
+<div class="gm-rev-summary" style="margin-top:18px">
+    <div class="big">
+        <div class="v">@((me.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</div>
+        <div class="stars">@await Html.PartialAsync("_Stars", new StarsModel { Rating = me.AverageRating ?? 0 })</div>
+        <div style="font-size:11.5px;color:var(--plum-50);margin-top:6px">@Model.Count reviews</div>
+    </div>
+    <div class="bars">
+        @foreach (var b in Model.Breakdown)
+        {
+            <div class="bar-row">
+                <span style="width:46px">@b.Key star@(b.Key > 1 ? "s" : "")</span>
+                <span class="tr"><i style="width:@(b.Value.Pct)%"></i></span>
+                <span style="width:26px;text-align:right">@b.Value.Count</span>
+            </div>
+        }
+    </div>
+</div>
+
+<details class="gm-filters" open="@(Model.ActiveFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filter reviews</span>
+        @if (Model.ActiveFilters > 0)
+        {
+            <span class="count">@Model.ActiveFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "ProviderReview")">
+            <div class="row">
+                <div class="field">
+                    <label for="f_rating">Rating</label>
+                    <div class="input">
+                        <i class="bi bi-star"></i>
+                        <select id="f_rating" name="rating">
+                            <option value="">All ratings</option>
+                            @foreach (var r in new[] { 5, 4, 3, 2, 1 })
+                            {
+                                <option value="@r" selected="@(Model.Rating == r.ToString())">@r stars</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="f_sort">Sort by</label>
+                    <div class="input">
+                        <i class="bi bi-sort-down"></i>
+                        <select id="f_sort" name="sort">
+                            <option value="new" selected="@(Model.Sort == "new")">Newest first</option>
+                            <option value="high" selected="@(Model.Sort == "high")">Highest rated</option>
+                            <option value="low" selected="@(Model.Sort == "low")">Lowest rated</option>
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "ProviderReview")"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</details>
+
+<div class="gm-rev-list">
+    @if (Model.Reviews.Count > 0)
+    {
+        foreach (var r in Model.Reviews.Items)
+        {
+            var c = r.Booking!.Customer!;
+            <article class="gm-rev-card">
+                <div class="hd">
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = c.FullName, Size = 44, Url = c.ProfilePhotoURL })
+                    <div>
+                        <b>@c.FullName</b>
+                        <div class="meta">@string.Join(" + ", r.Booking.Services.Select(s => s.ServiceName)) · @Fmt.LongDate(r.CreatedAt)</div>
+                    </div>
+                    <div class="stars">@await Html.PartialAsync("_Stars", new StarsModel { Rating = r.Rating })</div>
+                </div>
+                @if (!string.IsNullOrEmpty(r.Comment))
+                {
+                    <p>@r.Comment</p>
+                }
+                <div class="ft">
+                    <span class="chip">@r.Booking.Ref()</span>
+                    <span class="chip ok"><i class="bi bi-patch-check"></i> Completed booking</span>
+                    <a class="btn b-line sm" style="margin-left:auto" href="#"
+                       data-gm-chat-open="@c.CustomerID" data-gm-chat-name="@c.FullName"><i class="bi bi-chat-dots"></i> Thank her</a>
+                </div>
+            </article>
+        }
+    }
+    else
+    {
+        <div class="empty">
+            <div class="ic"><i class="bi bi-star"></i></div>
+            <h3>No reviews @(Model.ActiveFilters > 0 ? "match this filter" : "yet")</h3>
+            <p>Customers can rate you once a booking is completed.</p>
+        </div>
+    }
+</div>
+<div class="gm-pager">
+    @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Reviews, Context.Request))
+</div>

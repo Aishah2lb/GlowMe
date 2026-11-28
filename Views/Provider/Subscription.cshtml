@@ -1,0 +1,150 @@
+@using System.Globalization
+@model GlowMe.Controllers.Provider.ProviderSubscriptionViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Subscription";
+    ViewData["active"] = "Subscription";
+
+    var current = Model.Current;
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var methods = new Dictionary<string, string>
+    {
+        ["Mada"] = "mada",
+        ["Credit card"] = "VISA",
+        ["Apple Pay"] = "&#63743; Pay",
+        ["STC Pay"] = "stc pay",
+    };
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Subscription</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<h1 class="h-page">Subscription</h1>
+<p class="sub">Your GlowMe plan, renewals and payment history.</p>
+
+<div class="cols2">
+    <div>
+        <div class="card">
+            <div class="sec-t">
+                <h3>Current plan</h3>
+                @if (current is not null)
+                {
+                    <span class="chip ok">Active</span>
+                }
+                else
+                {
+                    <span class="chip">None</span>
+                }
+            </div>
+            @if (current is not null)
+            {
+                <div class="rows">
+                    <div class="r"><span>Plan</span><b>@current.Plan?.PlanName</b></div>
+                    <div class="r">
+                        <span>Price</span>
+                        <b>SAR @((current.Plan?.Price ?? 0).ToString("N0", CultureInfo.InvariantCulture)) / @(current.Plan?.DurationDays >= 365 ? "year" : "month")</b>
+                    </div>
+                    <div class="r"><span>Started</span><b>@current.StartDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</b></div>
+                    <div class="r"><span>Renews on</span><b>@current.EndDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</b></div>
+                    <div class="r"><span>Commission</span><b>10% per completed booking</b></div>
+                </div>
+            }
+            else
+            {
+                <p style="color:var(--plum-70);font-size:14px;margin-top:10px">
+                    You have no active subscription. Choose a plan below to start receiving bookings.
+                </p>
+            }
+        </div>
+
+        <form method="POST" action="@Url.Action("Subscribe", "ProviderSubscription")" class="card" style="margin-top:20px">
+            @Html.AntiForgeryToken()
+            <div class="sec-t"><h3>@(current is not null ? "Change or renew plan" : "Choose a plan")</h3></div>
+            @if (Err("PlanID") is string planErr)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@planErr</span></div>
+            }
+            <div class="pick">
+                @for (var i = 0; i < Model.Plans.Count; i++)
+                {
+                    var plan = Model.Plans[i];
+                    var isFirst = i == 0;
+                    <label class="opt @(isFirst ? "sel" : "")">
+                        <input class="gm-input" type="radio" name="PlanID" value="@plan.PlanID" required checked="@isFirst">
+                        <span class="ic"><i class="bi bi-gem"></i></span>
+                        <div>
+                            <b>@plan.PlanName — SAR @plan.Price.ToString("N0", CultureInfo.InvariantCulture) / @(plan.DurationDays >= 365 ? "year" : "month")</b>
+                            <p>@plan.Description</p>
+                        </div>
+                        <span class="radio @(isFirst ? "on" : "")"></span>
+                    </label>
+                }
+            </div>
+            <div class="sec-t" style="margin-top:20px"><h3 style="font-size:17px">Payment method</h3></div>
+            @if (Err("PaymentMethod") is string methodErr)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@methodErr</span></div>
+            }
+            <div class="pay-grid">
+                @{ var mi = 0; }
+                @foreach (var m in methods)
+                {
+                    var isFirst = mi++ == 0;
+                    <label class="pm @(isFirst ? "sel" : "")">
+                        <input class="gm-input" type="radio" name="PaymentMethod" value="@m.Key" required checked="@isFirst">
+                        <span class="logo">@Html.Raw(m.Value)</span>
+                        <span>@m.Key</span>
+                        <span class="radio @(isFirst ? "on" : "")"></span>
+                    </label>
+                }
+            </div>
+            <button type="submit" class="btn b-plum" style="margin-top:18px">Subscribe</button>
+        </form>
+    </div>
+    <div>
+        <aside class="card">
+            <h3>Payment history</h3>
+            <div class="md-table-scroll" style="margin-top:12px">
+                <table class="tbl">
+                    <thead><tr><th>Date</th><th>Plan period</th><th>Method</th><th class="num">Amount</th></tr></thead>
+                    <tbody>
+                        @if (Model.Payments.Count > 0)
+                        {
+                            foreach (var pay in Model.Payments)
+                            {
+                                var sub = Model.History.FirstOrDefault(h => h.SubscriptionID == pay.SubscriptionID);
+                                <tr>
+                                    <td>@pay.PaidAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        @(sub is not null
+                                            ? sub.StartDate.ToString("d MMM", CultureInfo.InvariantCulture) + " – " + sub.EndDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+                                            : "—")
+                                    </td>
+                                    <td>@pay.PaymentMethod</td>
+                                    <td class="num">SAR @pay.Amount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="4" style="color:var(--plum-50)">No payments yet — your first month is free.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </aside>
+        <aside class="card" style="margin-top:20px">
+            <h3 style="font-size:18px">Plan periods</h3>
+            @foreach (var h in Model.History)
+            {
+                <div class="r" style="display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--line-2)">
+                    <span>@h.StartDate.ToString("d MMM", CultureInfo.InvariantCulture) – @h.EndDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
+                    <b>@h.Status</b>
+                </div>
+            }
+        </aside>
+    </div>
+</div>

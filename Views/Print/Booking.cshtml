@@ -1,0 +1,117 @@
+@using System.Globalization
+@using GlowMe.Support
+@model GlowMe.Controllers.Customer.PrintBookingViewModel
+@{
+    Layout = "_PrintLayout";
+
+    var booking = Model.Booking;
+    var p = booking.Provider!;
+    var c = booking.Customer!;
+    var start = Fmt.Time(booking.StartTime);
+    var end = Fmt.Time(booking.EndTime);
+    var paid = booking.Payments.Where(x => x.PaymentStatus == "Paid").ToList();
+    var commission = Math.Round(paid.Sum(x => x.CommissionAmount ?? 0), 2);
+    var isInvoice = Model.Mode == "invoice";
+
+    ViewData["title"] = isInvoice ? "Invoice " + booking.Ref() : "Receipt " + booking.Ref();
+    ViewData["docTitle"] = isInvoice ? "Booking invoice" : "Booking receipt";
+    ViewData["docSub"] = (isInvoice ? "Platform invoice for booking " : "Thank you for booking with GlowMe — ") + booking.Ref();
+    ViewData["ref"] = booking.Ref();
+    ViewData["back"] = Model.Back;
+
+    var vat = Money.Vat(booking.TotalAmount);
+}
+
+<div class="sec" style="display:flex;gap:40px;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px">
+        <h2>Customer</h2>
+        <div class="kv"><span>Name</span><b>@c.FullName</b></div>
+        <div class="kv"><span>Email</span><b>@c.Email</b></div>
+        <div class="kv"><span>Mobile</span><b>@c.PhoneNumber</b></div>
+        <div class="kv"><span>City</span><b>@c.City</b></div>
+    </div>
+    <div style="flex:1;min-width:200px">
+        <h2>Service provider</h2>
+        <div class="kv"><span>Business</span><b>@p.BusinessName</b></div>
+        <div class="kv"><span>Owner</span><b>@p.FullName</b></div>
+        <div class="kv"><span>Mobile</span><b>@p.PhoneNumber</b></div>
+        <div class="kv"><span>City</span><b>@p.City</b></div>
+    </div>
+</div>
+
+<div class="sec">
+    <h2>Appointment</h2>
+    <div class="kv"><span>Reference</span><b>@booking.Ref()</b></div>
+    <div class="kv"><span>Date and time</span><b>@Fmt.LongDate(booking.BookingDate) · @start – @end</b></div>
+    <div class="kv"><span>Location</span><b>@booking.LocationType · @booking.LocationAddress</b></div>
+    <div class="kv"><span>Status</span><b><span class="pill">@booking.BookingStatus</span></b></div>
+    @if (!string.IsNullOrEmpty(booking.Notes))
+    {
+        <div class="kv"><span>Customer note</span><b>@booking.Notes</b></div>
+    }
+</div>
+
+<div class="sec">
+    <h2>Services</h2>
+    <table>
+        <thead><tr><th>Service</th><th>Duration</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            @foreach (var bs in booking.BookingServices)
+            {
+                <tr>
+                    <td>@bs.Service?.ServiceName</td>
+                    <td>@bs.Service?.DurationMinutes min</td>
+                    <td class="num">@bs.Quantity</td>
+                    <td class="num">SAR @bs.PriceAtBooking.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="num">SAR @((bs.PriceAtBooking * bs.Quantity).ToString("N2", CultureInfo.InvariantCulture))</td>
+                </tr>
+            }
+            <tr><td colspan="4">Subtotal (excl. VAT)</td><td class="num">SAR @vat.Net.ToString("N2", CultureInfo.InvariantCulture)</td></tr>
+            <tr><td colspan="4">VAT @Money.RatePercent()</td><td class="num">SAR @vat.Vat.ToString("N2", CultureInfo.InvariantCulture)</td></tr>
+            <tr class="total"><td colspan="4">Booking total (incl. VAT)</td><td class="num">SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="sec">
+    <h2>Payments</h2>
+    <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Method</th><th>Reference</th><th>Status</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            @if (booking.Payments.Count > 0)
+            {
+                foreach (var pay in booking.Payments.OrderBy(x => x.PaymentID))
+                {
+                    <tr>
+                        <td>@(pay.PaidAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                        <td>@pay.PaymentType</td>
+                        <td>@pay.PaymentMethod</td>
+                        <td>@(pay.TransactionReference ?? "—")</td>
+                        <td>@pay.PaymentStatus</td>
+                        <td class="num">SAR @pay.Amount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr><td colspan="6">No payments recorded.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="totals">
+    <div class="kv"><span>Subtotal (excl. VAT)</span><b>SAR @vat.Net.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv"><span>VAT @Money.RatePercent()</span><b>SAR @vat.Vat.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv"><span>Booking total (incl. VAT)</span><b>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv"><span>Paid so far</span><b>SAR @booking.PaidAmount().ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    @if (isInvoice)
+    {
+        <div class="kv"><span>GlowMe commission (10% of paid)</span><b>SAR @commission.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+        <div class="kv"><span>Provider net</span><b>SAR @paid.Sum(x => x.ProviderAmount ?? 0).ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    }
+    <div class="kv">
+        <span>@(booking.RemainingAmount() > 0.009m ? "Remaining to pay" : "Nothing left to pay")</span>
+        <b>SAR @booking.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</b>
+    </div>
+</div>

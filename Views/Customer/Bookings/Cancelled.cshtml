@@ -1,0 +1,74 @@
+@using System.Globalization
+@using GlowMe.Support
+@model GlowMe.Controllers.Customer.BookingCancelledViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Booking cancelled";
+    ViewData["active"] = "My bookings";
+
+    var booking = Model.Booking;
+    var p = booking.Provider!;
+    var refunded = booking.Payments.FirstOrDefault(x => x.PaymentStatus == "Refunded");
+    var start = Fmt.Time(booking.StartTime);
+    var dur = (int)(booking.EndTime - booking.StartTime).TotalMinutes;
+}
+
+<div style="text-align:center;padding-top:14px">
+    <div class="seal rose"><i class="bi bi-x-lg"></i></div>
+    <h1 class="h-page" style="font-size:36px">Booking @booking.Ref() is cancelled</h1>
+    <p class="sub" style="max-width:540px;margin:10px auto 0">
+        @p.FirstName() has been notified.
+        @if (refunded is not null)
+        {
+            @:Your deposit of SAR @refunded.Amount.ToString("N2", CultureInfo.InvariantCulture) goes back to the card you paid with.
+        }
+        else
+        {
+            @:No refund applies because you cancelled less than 24 hours before the appointment.
+        }
+    </p>
+</div>
+<div class="ticket" style="margin-top:30px">
+    <div class="ref">
+        <div>
+            <div style="font-size:12px;color:var(--plum-50);letter-spacing:.1em;text-transform:uppercase;font-weight:800">Cancelled booking</div>
+            <b>@booking.Ref()</b>
+        </div>
+        <span class="pill-status s-cancelled"><i class="bi bi-x-circle"></i> Cancelled</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Was scheduled for</span><b>@Fmt.LongDate(booking.BookingDate) · @start</b>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Reason</span><b>@booking.CancellationReason</b>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Refund</span>
+        <b>
+            @if (refunded is not null)
+            {
+                @:SAR @refunded.Amount.ToString("N2", CultureInfo.InvariantCulture) · @refunded.PaymentMethod · 3–5 working days
+            }
+            else
+            {
+                @:No refund
+            }
+        </b>
+    </div>
+    @if (Model.NextDays.Count > 0)
+    {
+        <div class="banner n">
+            <i class="bi bi-calendar-heart"></i>
+            <div>
+                <b>@p.FirstName() still has free slots</b>
+                @string.Join(" and ", Model.NextDays.Select(d => Fmt.LongDate(d))) have @dur free minutes if you want to rebook.
+            </div>
+        </div>
+    }
+    <div style="display:flex;gap:12px;margin-top:22px">
+        <a class="btn b-plum" style="flex:1" href="@Url.Action("Show", "ProviderProfile", new { provider = p.ProviderID })">
+            Book another date with @p.FirstName()
+        </a>
+        <a class="btn b-line" style="flex:1" href="@Url.Action("Index", "CustomerBooking")">Back to my bookings</a>
+    </div>
+</div>

@@ -1,0 +1,80 @@
+@using GlowMe.Support
+@model GlowMe.Controllers.Auth.PendingAccount
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Verify your email";
+    ViewData["centered"] = true;
+
+    var left = Math.Max(0, 60 - (int)(DateTimeOffset.Now.ToUnixTimeSeconds() - Model.SentAt));
+}
+
+@section topbar {
+    <span>Need help? <b><a href="mailto:@GlowMeOptions.SupportEmail">Contact support</a></b></span>
+}
+
+<div class="form-wrap done" data-gm-countdown-scope>
+    <div style="margin-bottom:30px;display:flex;justify-content:center">
+        <div class="steps">
+            <div class="s on"><span class="n">1</span>Account type</div><span class="bar"></span>
+            <div class="s on"><span class="n">2</span>Your details</div><span class="bar"></span>
+            <div class="s on"><span class="n">3</span>Verify</div>
+        </div>
+    </div>
+    <div class="seal mail"><i class="bi bi-envelope-check"></i></div>
+    <h1>Check your email</h1>
+    <p class="sub">We sent a verification link to <b>@Model.Email</b>. Open it to activate your account — the link is valid for 30 minutes.</p>
+    @if (TempData["resent"] is not null)
+    {
+        <div class="banner g"><i class="bi bi-check-circle-fill"></i><div><b>Sent again</b>We sent you a fresh verification link.</div></div>
+    }
+    @if (TempData["notVerified"] is not null)
+    {
+        <div class="banner n" style="text-align:left"><i class="bi bi-info-circle-fill"></i><div><b>Not verified yet</b>Open the link in the email first, then try again.</div></div>
+    }
+    <div class="mailbox">
+        <span class="ic"><i class="bi bi-envelope-paper"></i></span>
+        <div><b>GlowMe · Verify your email address</b><span>Received just now · from no-reply@@glowme.sa</span></div>
+        <button type="button" class="btn b-plum sm" style="margin-left:auto;width:auto" data-gm-open="emailSim">Open</button>
+    </div>
+    <div class="banner n" style="text-align:left">
+        <i class="bi bi-info-circle-fill"></i>
+        <div>
+            <b>Nothing arrived?</b>
+            Look in your spam folder, or send the email again in
+            <span data-gm-countdown="@left" data-gm-done="enable">00:@left.ToString("00")</span>.
+        </div>
+    </div>
+    <div class="row-btns">
+        <form method="POST" action="@Url.Action("Resend", "Register")" style="flex:1">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn b-line" data-gm-after disabled="@(left > 0)">Resend email</button>
+        </form>
+        <form method="POST" action="@Url.Action("Check", "Register")" style="flex:1">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn b-plum">I have verified</button>
+        </form>
+    </div>
+
+    <p class="foot-note">Wrong address? <a href="@Url.Action("Type", "Register")">Change your email</a></p>
+</div>
+
+<div class="scrim gm-dialog" id="emailSim" hidden>
+    <div style="max-width:520px;margin:auto;background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-l);overflow:hidden">
+        <div style="background:var(--plum);color:#fff;padding:22px 26px;display:flex;align-items:center;justify-content:space-between">
+            <img src="~/img/logo_light.png" alt="GlowMe" style="height:26px">
+            <button type="button" class="x" data-gm-close style="color:#fff;font-size:20px"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div style="padding:30px 32px">
+            <span style="font-size:12px;color:var(--plum-50)">from no-reply@@glowme.sa · to @Model.Email</span>
+            <h2 style="font-size:24px;margin-top:10px">Verify your email address</h2>
+            <p style="color:var(--plum-70);font-size:14.5px;line-height:1.7;margin-top:12px">
+                Welcome to GlowMe! Please confirm this is your email address to activate your account.
+                This link is valid for 30 minutes and can be used once.
+            </p>
+            <a class="btn b-plum" href="@Model.Link" style="margin-top:22px">Verify my email address <i class="bi bi-arrow-right"></i></a>
+            <p style="font-size:12px;color:var(--plum-50);margin-top:18px;word-break:break-all">
+                If the button does not work, copy this link:<br>@Model.Link
+            </p>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,92 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.BookingsIndexViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "My bookings";
+    ViewData["active"] = "My bookings";
+}
+
+<div class="crumbs">Home <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>My bookings</b></div>
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <div><h1 class="h-page">My bookings</h1><p class="sub">@Model.UpcomingCount upcoming · @Model.CompletedCount completed</p></div>
+    <div class="seg">
+        <a href="@Url.Action("Index", "CustomerBooking", new { tab = "upcoming" })" class="@(Model.Tab == "upcoming" ? "on" : "")">Upcoming</a>
+        <a href="@Url.Action("Index", "CustomerBooking", new { tab = "past" })" class="@(Model.Tab == "past" ? "on" : "")">Past</a>
+        <a href="@Url.Action("Index", "CustomerBooking", new { tab = "cancelled" })" class="@(Model.Tab == "cancelled" ? "on" : "")">Cancelled</a>
+    </div>
+</div>
+<div style="margin-top:24px">
+
+    @if (Model.Bookings.Count > 0)
+    {
+        foreach (var b in Model.Bookings)
+        {
+            var cat = b.Services.FirstOrDefault()?.Category?.Image() ?? "makeup.jpeg";
+            var start = Fmt.Time(b.StartTime);
+            var end = Fmt.Time(b.EndTime);
+            var title = string.Join(" + ", b.Services.Select(s => s.ServiceName));
+            var locLabel = b.LocationType == "Customer home" ? "Your home"
+                : b.LocationType == "Provider studio" ? "Provider studio" : "Other location";
+            var deposit = b.Payments.FirstOrDefault(p => p.PaymentType == "Deposit");
+
+            <article class="bk">
+                <img src="@Url.Content("~/img/categories/" + cat)" alt="@title">
+                <div>
+                    <h3>@title</h3>
+                    <div class="m">@b.Provider!.BusinessName · @locLabel, @b.LocationAddress.Split(',')[0]</div>
+                    <div class="m" style="color:var(--plum-70);margin-top:6px">
+                        <i class="bi bi-calendar2"></i> @Fmt.LongDate(b.BookingDate) · @start – @end
+                    </div>
+                    <div class="m" style="margin-top:6px">
+                        @if (b.BookingStatus is "Cancelled" or "Rejected")
+                        {
+                            <span>
+                                @(b.BookingStatus == "Cancelled" ? "Cancelled" : "Rejected")@(!string.IsNullOrEmpty(b.CancellationReason) ? " · " + b.CancellationReason : "")
+                            </span>
+                        }
+                        else if (b.RemainingAmount() <= 0.009m)
+                        {
+                            <span class="chip">Paid in full</span>
+                        }
+                        else
+                        {
+                            if (deposit is not null)
+                            {
+                                <span class="chip">Deposit paid SAR @deposit.Amount.ToString("N2", CultureInfo.InvariantCulture)</span>
+                            }
+                            <span class="chip">Remaining SAR @b.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</span>
+                        }
+                        @if (b.BookingStatus == "Completed" && b.Review is null)
+                        {
+                            <a href="@Url.Action("Create", "CustomerReview", new { booking = b.BookingID })" class="chip rose">
+                                <i class="bi bi-pencil"></i> Add your review
+                            </a>
+                        }
+                    </div>
+                </div>
+                <div class="amt">
+                    @await Html.PartialAsync("_Status", new StatusModel
+                    {
+                        Status = b.BookingStatus,
+                        Shell = "customer",
+                        Label = b.BookingStatus == "Rejected" ? "Rejected" : null,
+                    })
+                    <b style="margin-top:10px">SAR @b.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</b>
+                    <span style="font-size:12px;color:var(--plum-50)">@b.Ref()</span>
+                </div>
+                <a class="btn b-line sm" href="@Url.Action("Show", "CustomerBooking", new { booking = b.BookingID })">Details</a>
+            </article>
+        }
+    }
+    else
+    {
+        <div class="empty">
+            <div class="ic"><i class="bi bi-calendar2"></i></div>
+            <h3>Nothing here yet</h3>
+            <p>Your @Model.Tab bookings will appear here.</p>
+            <a class="btn b-plum" href="@Url.Action("Index", "Search")" style="margin-top:16px">Find a provider</a>
+        </div>
+    }
+</div>

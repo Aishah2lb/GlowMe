@@ -1,0 +1,62 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@model GlowMe.ViewModels.Customer.ReviewViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Write a review";
+    ViewData["active"] = "My bookings";
+
+    var booking = (Booking)ViewData["booking"]!;
+    var p = booking.Provider!;
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    My bookings <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @booking.Ref() <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Review</b>
+</div>
+<h1 class="h-page">How was your appointment?</h1>
+<p class="sub">Your review helps other customers and only shows because this booking is completed.</p>
+<form method="POST" action="@Url.Action("Store", "CustomerReview", new { booking = booking.BookingID })">
+    @Html.AntiForgeryToken()
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t"><h3>Rate @p.BusinessName</h3></div>
+            @if (Err("Rating") is string ratingErr)
+            {
+                <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@ratingErr</b></div></div>
+            }
+            <div class="field">
+                <label>Your rating</label>
+                <div class="gm-stars">
+                    @foreach (var n in new[] { 5, 4, 3, 2, 1 })
+                    {
+                        <input class="gm-input" type="radio" id="star@n" name="Rating" value="@n" checked="@(Model.Rating == n)">
+                        <label for="star@n"><i class="bi bi-star-fill"></i></label>
+                    }
+                </div>
+            </div>
+            <div class="field">
+                <label for="Comment">Your review (optional)</label>
+                <textarea class="ta @(Err("Comment") is not null ? "err" : "")" id="Comment" name="Comment"
+                          maxlength="800" style="height:120px"
+                          placeholder="What did you like? What could be better?">@Model.Comment</textarea>
+                @if (Err("Comment") is string commentErr)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@commentErr</span></div>
+                }
+            </div>
+            <button type="submit" class="btn b-plum" style="margin-top:8px">Publish review</button>
+        </div>
+        <aside class="card sum">
+            <h3>Your appointment</h3>
+            <div class="line" style="margin-top:12px"><span>@p.BusinessName</span><b>@p.City</b></div>
+            <div class="line"><span>Services</span><b>@string.Join(" + ", booking.Services.Select(s => s.ServiceName))</b></div>
+            <div class="line"><span>Date</span><b>@Fmt.LongDate(booking.BookingDate)</b></div>
+            <div class="line tot"><span>Total</span><span>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        </aside>
+    </div>
+</form>

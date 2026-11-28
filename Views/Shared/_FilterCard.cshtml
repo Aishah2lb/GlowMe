@@ -1,0 +1,28 @@
+@model GlowMe.Views.Shared.FilterCardModel
+<details class="gm-filters" open="@Model.Active">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filters</span>
+        @if (Model.Count > 0)
+        {
+            <span class="count">@Model.Count</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Model.Action">
+            <div class="row">
+
+                @RenderSection("fields", required: false)
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@(string.IsNullOrEmpty(Model.ResetUrl) ? Model.Action : Model.ResetUrl)">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </a>
+
+                @RenderSection("extra", required: false)
+            </div>
+        </form>
+    </div>
+</details>

@@ -1,0 +1,17 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Terms of Use";
+
+    var previous = Context.Request.Headers.Referer.ToString();
+    if (string.IsNullOrEmpty(previous)) { previous = Url.Content("~/"); }
+}
+
+@section side {
+    <div><h2>Terms of Use</h2><p class="lead">The agreement between you and GlowMe.</p></div>
+}
+
+<div class="form-wrap">
+    <h1>Terms of Use</h1>
+    <p class="sub">Placeholder legal text for the GlowMe capstone. By using GlowMe you agree to book and pay through the platform, and providers agree to the 10% commission on completed bookings and the SAR 150 / month subscription.</p>
+    <p class="foot-note"><a href="@previous">Go back</a></p>
+</div>

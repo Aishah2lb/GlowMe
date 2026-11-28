@@ -1,0 +1,164 @@
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderProfilePageViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Profile";
+    ViewData["active"] = "Profile";
+
+    var me = Model.Me;
+    var avatarUrl = Img.Url(me.ProfilePhotoURL);
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Profile &amp; settings</b></div>
+<h1 class="h-page">Profile &amp; settings</h1>
+<p class="sub">These details appear on your public profile.</p>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div class="cols2">
+    <div>
+        <form method="POST" action="@Url.Action("Update", "ProviderProfile")" enctype="multipart/form-data" class="card">
+            @Html.AntiForgeryToken()
+            <div class="sec-t"><h3>Your professional profile</h3></div>
+            <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:72px;height:72px;border-radius:50%;object-fit:cover" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = me.FullName, Size = 72 })
+                }
+                <label class="btn b-line sm">
+                    <i class="bi bi-camera"></i> Change photo
+                    <input class="gm-file" type="file" name="Photo" accept="image/jpeg,image/png,image/webp">
+                </label>
+            </div>
+            @if (Err("Photo") is string ePhoto)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@ePhoto</span></div>
+            }
+            <div class="two">
+                <div class="field">
+                    <label>Full name</label>
+                    <div class="input @(Err("FullName") is not null ? "err" : "")">
+                        <i class="bi bi-person"></i><input name="FullName" maxlength="100" value="@Model.Form.FullName" required>
+                    </div>
+                    @if (Err("FullName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+                </div>
+                <div class="field">
+                    <label>Business name</label>
+                    <div class="input @(Err("BusinessName") is not null ? "err" : "")">
+                        <i class="bi bi-shop"></i><input name="BusinessName" maxlength="100" value="@Model.Form.BusinessName" required>
+                    </div>
+                    @if (Err("BusinessName") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+                </div>
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label>Email address</label>
+                    <div class="input dis"><i class="bi bi-envelope"></i><input value="@me.Email" disabled></div>
+                </div>
+                <div class="field">
+                    <label>Mobile number</label>
+                    <div class="input @(Err("PhoneNumber") is not null ? "err" : "")">
+                        <i class="bi bi-phone"></i>
+                        <input name="PhoneNumber" type="tel" inputmode="numeric" maxlength="12" data-gm-phone
+                               value="@Model.Form.PhoneNumber" required>
+                    </div>
+                    @if (Err("PhoneNumber") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                </div>
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label>City</label>
+                    <div class="input @(Err("City") is not null ? "err" : "")">
+                        <i class="bi bi-geo-alt"></i>
+                        <select name="City" required>
+                            @foreach (var c in GlowMeOptions.Cities)
+                            {
+                                <option value="@c" selected="@(Model.Form.City == c)">@c</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down"></i>
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Address</label>
+                    <div class="input @(Err("Address") is not null ? "err" : "")">
+                        <i class="bi bi-geo"></i><input name="Address" maxlength="250" value="@Model.Form.Address">
+                    </div>
+                </div>
+            </div>
+            <div class="field">
+                <label>Bio</label>
+                <textarea class="ta" name="Bio" maxlength="600" style="height:90px"
+                          placeholder="Tell customers about your experience">@Model.Form.Bio</textarea>
+            </div>
+            <div class="field">
+                <label>Do you offer home visits?</label>
+                <div class="tags" style="margin-top:0">
+                    <label class="tag @(Model.Form.OffersHomeService == true ? "on" : "")">
+                        <input class="gm-input" type="radio" name="OffersHomeService" value="true" checked="@(Model.Form.OffersHomeService == true)">
+                        <i class="bi bi-house-door"></i> Yes, I travel to customers
+                    </label>
+                    <label class="tag @(Model.Form.OffersHomeService == false ? "on" : "")">
+                        <input class="gm-input" type="radio" name="OffersHomeService" value="false" checked="@(Model.Form.OffersHomeService == false)">
+                        Studio only
+                    </label>
+                </div>
+            </div>
+            <input type="hidden" name="Latitude" id="Latitude" value="@Model.Form.Latitude">
+            <input type="hidden" name="Longitude" id="Longitude" value="@Model.Form.Longitude">
+            <div style="display:flex;gap:12px;align-items:center">
+                <button type="button" class="btn b-line sm" id="useLoc"><i class="bi bi-crosshair"></i> Use my location</button>
+                <span id="locMsg" style="font-size:12.5px;color:var(--ok)">@(me.Latitude is not null ? "Location saved" : "")</span>
+            </div>
+            <button type="submit" class="btn b-plum" style="margin-top:18px">Save changes</button>
+        </form>
+    </div>
+    <div>
+        <form method="POST" action="@Url.Action("Password", "ProviderProfile")" class="card">
+            @Html.AntiForgeryToken()
+            <div class="sec-t"><h3 style="font-size:18px">Change password</h3></div>
+            <div class="field">
+                <label>Current password</label>
+                <div class="input @(Err("current_password") is not null ? "err" : "")">
+                    <i class="bi bi-lock"></i><input name="current_password" type="password" required>
+                </div>
+                @if (Err("current_password") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+            </div>
+            <div class="field">
+                <label>New password</label>
+                <div class="input @(Err("Password") is not null ? "err" : "")">
+                    <i class="bi bi-lock"></i>
+                    <input name="Password" type="password" minlength="8" maxlength="32" data-gm-meter="pm"
+                           pattern="^(?=.*[A-Z])(?=.*[0-9])(?!.*(.)\1\1).{8,32}$" required>
+                </div>
+                <div class="meter" id="pm"><i></i><i></i><i></i></div>
+                @if (Err("Password") is string e5) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e5</span></div> }
+            </div>
+            <div class="field">
+                <label>Confirm new password</label>
+                <div class="input">
+                    <i class="bi bi-lock-fill"></i>
+                    <input name="Password_confirmation" type="password" minlength="8" maxlength="32" required>
+                </div>
+            </div>
+            <button type="submit" class="btn b-plum" style="margin-top:8px">Update password</button>
+        </form>
+    </div>
+</div>
+<script>
+    document.getElementById('useLoc').addEventListener('click', function () {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            document.getElementById('Latitude').value = pos.coords.latitude.toFixed(6);
+            document.getElementById('Longitude').value = pos.coords.longitude.toFixed(6);
+            document.getElementById('locMsg').textContent = 'Location captured — save to keep it';
+        });
+    });
+</script>

@@ -1,0 +1,25 @@
+@model GlowMe.Views.Shared.StatusModel
+@{
+    var map = Model.Shell == "provider"
+        ? new Dictionary<string, string>
+          {
+              ["Pending"] = "s-pending", ["Accepted"] = "s-accepted", ["Completed"] = "s-completed",
+              ["Cancelled"] = "s-rejected", ["Rejected"] = "s-rejected",
+          }
+        : new Dictionary<string, string>
+          {
+              ["Pending"] = "s-pending", ["Accepted"] = "s-accepted", ["Completed"] = "s-completed",
+              ["Cancelled"] = "s-cancelled", ["Rejected"] = "s-cancelled",
+          };
+
+    var icons = new Dictionary<string, string>
+    {
+        ["Pending"] = "bi-hourglass-split", ["Accepted"] = "bi-check-circle", ["Completed"] = "bi-star",
+        ["Cancelled"] = "bi-x-circle", ["Rejected"] = "bi-x-circle",
+    };
+
+    var cls = map.TryGetValue(Model.Status, out var c) ? c : "s-pending";
+    var text = Model.Label ?? Model.Status;
+    var icon = icons.TryGetValue(Model.Status, out var i2) ? i2 : "bi-hourglass-split";
+}
+<span class="pill-status @cls"><i class="bi @icon"></i> @text</span>

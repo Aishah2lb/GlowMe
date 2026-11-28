@@ -1,0 +1,126 @@
+@using System.Globalization
+@using GlowMe.Support
+@model GlowMe.Controllers.Customer.RescheduleFormViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Reschedule";
+    ViewData["active"] = "My bookings";
+
+    var booking = Model.Booking;
+    var p = Model.Provider;
+
+    var first = new DateTime(Model.Y, Model.M, 1);
+    var monthName = first.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    var lead = (int)first.DayOfWeek;
+    var prev = first.AddMonths(-1).ToString("yyyy-MM");
+    var next = first.AddMonths(1).ToString("yyyy-MM");
+
+    var curStart = Fmt.Time(booking.StartTime);
+    var curEnd = Fmt.Time(booking.EndTime);
+
+    var firstError = ViewData.ModelState
+        .SelectMany(e => e.Value!.Errors)
+        .FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    My bookings <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @booking.Ref() <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Reschedule</b>
+</div>
+<h1 class="h-page">Pick a new date</h1>
+<p class="sub">
+    Choose a new free slot for @string.Join(" + ", booking.Services.Select(s => s.ServiceName)).
+    The request goes back to @p.FirstName() to accept again.
+</p>
+
+@if (firstError is not null)
+{
+    <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@firstError</b></div></div>
+}
+
+<form method="POST" action="@Url.Action("Reschedule", "CustomerBooking", new { booking = booking.BookingID })">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="BookingDate" value="@Model.Selected">
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t">
+                <h3>@monthName</h3>
+                <div style="display:flex;gap:8px">
+                    <a class="icon-btn" style="width:34px;height:34px"
+                       href="@Url.Action("RescheduleForm", "CustomerBooking", new { booking = booking.BookingID, month = prev })"><i class="bi bi-chevron-left"></i></a>
+                    <a class="icon-btn" style="width:34px;height:34px"
+                       href="@Url.Action("RescheduleForm", "CustomerBooking", new { booking = booking.BookingID, month = next })"><i class="bi bi-chevron-right"></i></a>
+                </div>
+            </div>
+            <div class="cal">
+                <div class="dh">Sun</div><div class="dh">Mon</div><div class="dh">Tue</div><div class="dh">Wed</div><div class="dh">Thu</div><div class="dh">Fri</div><div class="dh">Sat</div>
+                @for (var i = 0; i < lead; i++)
+                {
+                    <div></div>
+                }
+                @foreach (var cell in Model.Calendar)
+                {
+                    var dayNum = DateTime.Parse(cell.Key).Day;
+                    if (cell.Value.Status == "open")
+                    {
+                        <a class="day @(Model.Selected == cell.Key ? "on" : "")"
+                           href="@Url.Action("RescheduleForm", "CustomerBooking", new { booking = booking.BookingID, month = Model.Month, d = cell.Key })">
+                            @dayNum<small>@cell.Value.Slots slots</small>
+                        </a>
+                    }
+                    else if (cell.Value.Status == "full")
+                    {
+                        <div class="day full">@dayNum<small>Full</small></div>
+                    }
+                    else if (cell.Value.Status == "closed")
+                    {
+                        <div class="day off">@dayNum<small>Closed</small></div>
+                    }
+                    else
+                    {
+                        <div class="day off">@dayNum<small></small></div>
+                    }
+                }
+            </div>
+            @if (Model.Selected is not null && !Model.Closed && Model.Slots.Count > 0)
+            {
+                <div class="sec-t" style="margin-top:26px">
+                    <h3 style="font-size:17px">Free slots on @Fmt.LongDate(DateTime.Parse(Model.Selected))</h3>
+                    <span style="font-size:12.5px;color:var(--plum-50)">Needs @Model.Duration minutes</span>
+                </div>
+                <div class="slots">
+                    @foreach (var slot in Model.Slots)
+                    {
+                        <label class="slot"><input class="gm-input slot-radio" type="radio" name="StartTime" value="@slot" required>@slot</label>
+                    }
+                </div>
+            }
+            else if (Model.Selected is not null)
+            {
+                <div class="banner e"><i class="bi bi-calendar2-x"></i><div><b>No free slot on this day</b>Pick another day.</div></div>
+            }
+        </div>
+        <aside class="card sum">
+            <h3>Current appointment</h3>
+            <div class="line" style="margin-top:12px">
+                <span><i class="bi bi-calendar2-check"></i> @Fmt.LongDate(booking.BookingDate)</span><b>@curStart – @curEnd</b>
+            </div>
+            @foreach (var bs in booking.BookingServices)
+            {
+                <div class="line">
+                    <span>@bs.Service?.ServiceName · @bs.Service?.DurationMinutes min</span>
+                    <b>SAR @bs.PriceAtBooking.ToString("N0", CultureInfo.InvariantCulture)</b>
+                </div>
+            }
+            <button type="submit" class="btn b-plum wide" id="rsBtn" style="margin-top:18px" disabled>Send the new date</button>
+            <div class="note"><i class="bi bi-info-circle"></i><span>You can change the date up to 24 hours before the appointment.</span></div>
+        </aside>
+    </div>
+</form>
+<script>
+    document.querySelectorAll('.slot-radio').forEach(function(r){ r.addEventListener('change', function(){
+      document.querySelectorAll('.slot-radio').forEach(function(x){ x.closest('.slot').classList.toggle('on', x.checked); });
+      var b=document.getElementById('rsBtn'); b.disabled=false; });
+    });
+</script>

@@ -1,0 +1,78 @@
+@model GlowMe.Controllers.Provider.ProviderPortfolioViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Portfolio";
+    ViewData["active"] = "Portfolio";
+
+    var photoError = ViewData.ModelState["Photo"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Portfolio</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+        <h1 class="h-page">Your portfolio</h1>
+        <p class="sub">@Model.Photos.Count photos · customers with 10+ photos get more requests</p>
+    </div>
+</div>
+<div class="card" style="margin-top:22px">
+    <form method="POST" action="@Url.Action("Store", "ProviderPortfolio")" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div class="sec-t"><h3>Add a photo</h3></div>
+        @if (photoError is not null)
+        {
+            <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@photoError</b></div></div>
+        }
+        <div style="display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:end">
+            <label class="btn b-line">
+                <i class="bi bi-upload"></i> Choose photo
+                <input class="gm-file" type="file" name="Photo" accept="image/jpeg,image/png,image/webp" required
+                       onchange="this.closest('div').querySelector('.fn').textContent=this.files[0]?.name||''">
+            </label>
+            <div class="field" style="margin:0">
+                <label>Caption (optional)</label>
+                <div class="input">
+                    <i class="bi bi-chat-square-text"></i>
+                    <input name="Caption" type="text" maxlength="120" placeholder="Soft glam for an engagement party">
+                </div>
+                <span class="fn" style="font-size:12px;color:var(--plum-50)"></span>
+            </div>
+            <button type="submit" class="btn b-plum">Upload</button>
+        </div>
+    </form>
+</div>
+<div class="card" style="margin-top:20px">
+    <div class="sec-t"><h3>Your work</h3></div>
+    @if (Model.Photos.Count == 0)
+    {
+        <div class="empty" style="box-shadow:none;background:transparent">
+            <div class="ic"><i class="bi bi-images"></i></div><h3>No photos yet</h3><p>Upload your best work to attract more customers.</p>
+        </div>
+    }
+    else
+    {
+        <div class="gm-grid4 gm-scroll-y">
+            @foreach (var ph in Model.Photos)
+            {
+                <figure>
+                    <a class="gm-shot" data-gm-shot="@Url.Content(ph.Url())" data-gm-cap="@ph.Caption" href="@Url.Content(ph.Url())">
+                        <img src="@Url.Content(ph.Url())" alt="@ph.Caption">
+                        <span class="zoom"><i class="bi bi-arrows-fullscreen"></i>&nbsp; @(string.IsNullOrEmpty(ph.Caption) ? "View" : ph.Caption)</span>
+                    </a>
+                    <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                        <span style="font-size:12px;color:var(--plum-50);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@ph.Caption</span>
+                        <form method="POST" action="@Url.Action("Destroy", "ProviderPortfolio", new { photo = ph.PortfolioID })"
+                              data-gm-confirm="This photo will be removed from your portfolio."
+                              data-gm-confirm-title="Delete this photo?" data-gm-confirm-ok="Delete">
+                            @Html.AntiForgeryToken()
+                            <button class="btn b-line sm b-icon" title="Remove"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </figure>
+            }
+        </div>
+    }
+</div>

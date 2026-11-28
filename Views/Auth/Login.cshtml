@@ -1,0 +1,145 @@
+@model GlowMe.ViewModels.Auth.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Log in";
+    ViewData["sidePhoto"] = "hero.jpeg";
+
+    var errType = ViewData["authErrorType"]?.ToString();
+    var errExtra = ViewData["authErrorExtra"];
+    var role = ViewData["authErrorRole"]?.ToString() ?? Model.Role ?? "customer";
+
+    var roles = new Dictionary<string, (string Icon, string Label, string Sub)>
+    {
+        ["customer"] = ("bi-person-heart", "Customer", "Book beauty services"),
+        ["provider"] = ("bi-scissors", "Provider", "Manage your bookings"),
+        ["admin"] = ("bi-shield-lock", "Admin", "Run the platform"),
+    };
+
+    var lockedSeconds = errType == "locked" && errExtra is not null
+        ? Convert.ToInt32(errExtra)
+        : 0;
+}
+
+@section topbar {
+    <span>New to GlowMe? <b><a href="@Url.Action("Type", "Register")">Create an account</a></b></span>
+}
+
+@section side {
+    <div>
+
+        <h2>Welcome to<br>your glow.</h2>
+    </div>
+}
+
+<div class="form-wrap">
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") One sign-in for everyone</span>
+    <h1>Log in to GlowMe</h1>
+    <p class="sub">Choose how you use GlowMe, then enter your email and password.</p>
+
+    @if (TempData["flash"] is string flash)
+    {
+        <div class="banner g gm-flash"><i class="bi bi-check-circle-fill"></i><div><b>Done</b>@flash</div></div>
+    }
+    @if (errType == "wrong")
+    {
+        <div class="banner e">
+            <i class="bi bi-x-octagon-fill"></i>
+            <div>
+                <b>We could not sign you in</b>
+                That email and password do not match a @(roles.TryGetValue(role, out var r0) ? r0.Label : "GlowMe") account. Check them, or reset your password.
+            </div>
+        </div>
+    }
+    else if (errType == "locked")
+    {
+        <div class="banner e" data-gm-countdown-scope>
+            <i class="bi bi-shield-lock-fill"></i>
+            <div>
+                <b>This account is temporarily locked</b>
+                For your security we paused sign-in after repeated failed attempts. You can try again in
+                <b data-gm-countdown="@lockedSeconds" data-gm-done="reload">@($"{lockedSeconds / 60:00}:{lockedSeconds % 60:00}")</b>.
+            </div>
+        </div>
+    }
+    else if (errType == "suspended")
+    {
+        <div class="banner n">
+            <i class="bi bi-slash-circle-fill"></i>
+            <div><b>This account is suspended</b>An administrator suspended this account. Write to support@@glowme.sa to have it reviewed.</div>
+        </div>
+    }
+    else if (errType == "pending")
+    {
+        <div class="banner n">
+            <i class="bi bi-envelope-exclamation-fill"></i>
+            <div>
+                <b>Verify your email first</b>
+                We sent you a link when you signed up.
+                <a href="@Url.Action("Again", "Register", new { email = errExtra })" style="font-weight:700;text-decoration:underline">Resend it</a>.
+            </div>
+        </div>
+    }
+
+    <form method="POST" action="@Url.Action("Login", "Auth")">
+        @Html.AntiForgeryToken()
+        <div class="gm-role-switch">
+            @foreach (var item in roles)
+            {
+                <label class="gm-role">
+                    <input class="gm-input" type="radio" name="Role" value="@item.Key" checked="@(role == item.Key)">
+                    <span class="ic"><i class="bi @item.Value.Icon"></i></span>
+                    <b>@item.Value.Label</b><span>@item.Value.Sub</span>
+                </label>
+            }
+        </div>
+
+        <div class="field">
+            <label for="Email">Email address</label>
+            <div class="input @(errType == "wrong" ? "err" : "")">
+                <i class="bi bi-envelope lead-ic"></i>
+                <input id="Email" name="Email" type="email" required maxlength="150" autocomplete="email"
+                       placeholder="name@@example.com" value="@Model.Email">
+            </div>
+        </div>
+        <div class="field">
+            <label for="Password">Password</label>
+            <div class="input @(errType == "wrong" ? "err" : "")">
+                <i class="bi bi-lock lead-ic"></i>
+                <input id="Password" name="Password" type="password" required placeholder="Enter your password" autocomplete="current-password">
+                @if (errType == "wrong")
+                {
+                    <i class="bi bi-exclamation-circle-fill tail"></i>
+                }
+                else
+                {
+                    <i class="bi bi-eye tail"></i>
+                }
+            </div>
+            @if (errType == "wrong")
+            {
+                <div class="hint e">
+                    <i class="bi bi-exclamation-circle"></i>
+                    <span>Email or password is incorrect. Repeated failed attempts pause sign-in for a while.</span>
+                </div>
+            }
+        </div>
+        <div class="between">
+            <label style="color:var(--plum-70);cursor:pointer;display:inline-flex;align-items:center;gap:7px">
+                <input type="checkbox" name="Remember" class="gm-input" checked value="true">
+                <i class="bi bi-check-square"></i> Keep me logged in
+            </label>
+            <a href="@Url.Action("Request", "PasswordReset")">Forgot password?</a>
+        </div>
+        <div class="row-btns">
+            @if (errType == "locked")
+            {
+                <button type="submit" class="btn b-dis" disabled>Locked — try again shortly</button>
+            }
+            else
+            {
+                <button type="submit" class="btn b-plum">Log in <i class="bi bi-arrow-right"></i></button>
+            }
+        </div>
+    </form>
+    <p class="foot-note">Not registered yet? <a href="@Url.Action("Type", "Register")">Create a free account</a></p>
+</div>

@@ -1,0 +1,56 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@model Booking
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Accepted";
+    ViewData["active"] = "Requests";
+
+    var cust = Model.Customer!;
+    var start = Fmt.Time(Model.StartTime);
+    var end = Fmt.Time(Model.EndTime);
+    var commission = Math.Round(Model.TotalAmount * 0.10m, 2);
+    var net = Math.Round(Model.TotalAmount - commission, 2);
+    var deposit = Model.Payments.FirstOrDefault(p =>
+        (p.PaymentType == "Deposit" || p.PaymentType == "Full payment") && p.PaymentStatus == "Paid");
+}
+
+<div style="text-align:center;padding-top:14px">
+    <div class="seal"><i class="bi bi-check-lg"></i></div>
+    <h1 class="h-page" style="font-size:36px">Booking @Model.Ref() is confirmed</h1>
+    <p class="sub" style="max-width:560px;margin:10px auto 0">
+        @cust.FirstName() has been notified, the slot is blocked in your calendar,
+        and the deposit of SAR @((deposit?.Amount ?? 0).ToString("N2", CultureInfo.InvariantCulture)) is held for you.
+    </p>
+</div>
+<div class="ticket" style="margin-top:30px">
+    <div class="ref">
+        <div>
+            <div style="font-size:12px;color:var(--plum-50);letter-spacing:.1em;text-transform:uppercase;font-weight:800">Confirmed booking</div>
+            <b>@Model.Ref()</b>
+        </div>
+        <span class="pill-status s-accepted"><i class="bi bi-check-circle"></i> Accepted</span>
+    </div>
+    <div class="rows">
+        <div class="r"><span>Customer</span><b>@cust.FullName · @cust.PhoneNumber</b></div>
+        <div class="r"><span>Services</span><b>@string.Join(" + ", Model.Services.Select(s => s.ServiceName))</b></div>
+        <div class="r"><span>When</span><b>@Fmt.LongDate(Model.BookingDate) · @start – @end</b></div>
+        <div class="r"><span>Where</span><b>@Model.LocationType · @Model.LocationAddress</b></div>
+    </div>
+    <div class="money">
+        <div class="r"><span>Booking total</span><span>SAR @Model.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        <div class="r"><span>Deposit held for you</span><span>SAR @((deposit?.Amount ?? 0).ToString("N2", CultureInfo.InvariantCulture))</span></div>
+        <div class="r"><span>GlowMe commission (10%)</span><span>− SAR @commission.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        <div class="r big"><span>Your net amount</span><span>SAR @net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+    </div>
+    <div class="banner n">
+        <i class="bi bi-bell"></i>
+        <div><b>Reminders are automatic</b>@cust.FirstName() gets a reminder 24 hours before, and you get one the evening before the appointment.</div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:20px">
+        <a class="btn b-plum" style="flex:1" href="@Url.Action("Index", "ProviderSchedule")"><i class="bi bi-calendar2-week"></i> Open my schedule</a>
+        <a class="btn b-line" style="flex:1" href="#" data-gm-chat-open="@cust.CustomerID"><i class="bi bi-chat-dots"></i> Message @cust.FirstName()</a>
+        <a class="btn b-line" href="@Url.Action("Index", "ProviderRequest")">Next request <i class="bi bi-arrow-right"></i></a>
+    </div>
+</div>

@@ -1,0 +1,180 @@
+@using GlowMe.Data
+@using GlowMe.Models
+@using GlowMe.Views.Shared
+@inject AppDbContext Db
+@model GlowMe.Controllers.Customer.SearchViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Search";
+    ViewData["active"] = "Search";
+
+    var bookableIds = GlowMe.Models.ServiceProvider.Bookable(Db.ServiceProviders)
+        .Where(p => p.City == Model.City)
+        .Select(p => p.ProviderID)
+        .ToList();
+
+    var prices = Db.Services.Where(s => s.IsActive && bookableIds.Contains(s.ProviderID)).Select(s => s.Price).ToList();
+    var priceFloor = prices.Count > 0 ? (int)Math.Floor(prices.Min()) : 50;
+    var priceCeil = prices.Count > 0 ? (int)Math.Ceiling(prices.Max()) : 1000;
+    var curMin = Model.PriceMin is not null ? (int)Model.PriceMin : priceFloor;
+    var curMax = Model.PriceMax is not null ? (int)Model.PriceMax : priceCeil;
+    var district = Model.Me?.District() ?? Model.City;
+
+    var chips = new List<(string Label, object Remove)>();
+
+    foreach (var cid in Model.CategoryIds)
+    {
+        var name = Model.Categories.FirstOrDefault(c => c.CategoryID == cid)?.CategoryName;
+        if (name is not null)
+        {
+            chips.Add((name, new { city = Model.City, category = Model.CategoryIds.Where(x => x != cid).ToArray() }));
+        }
+    }
+
+    if (Model.PriceMin is not null || Model.PriceMax is not null)
+    {
+        chips.Add(($"SAR {curMin} – {curMax}", new { city = Model.City }));
+    }
+
+    if (!string.IsNullOrEmpty(Model.MinRating))
+    {
+        chips.Add(($"{Model.MinRating} and above", new { city = Model.City }));
+    }
+
+    if (Model.DistanceApplied)
+    {
+        chips.Add(($"Up to {Model.Distance} km", new { city = Model.City }));
+    }
+
+    if (!string.IsNullOrEmpty(Model.Home))
+    {
+        chips.Add((Model.Home == "home" ? "Offers home visits" : "Has a studio", new { city = Model.City }));
+    }
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    Search <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    <b>@(Model.CategoryName is not null ? Model.CategoryName + " in " + Model.City : "Providers in " + Model.City)</b>
+</div>
+
+<form method="GET" action="@Url.Action("Index", "Search")" id="filterForm">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end">
+        <div>
+            <h1 class="h-page">@(Model.CategoryName is not null ? Model.CategoryName + " providers in " + Model.City : "Providers in " + Model.City)</h1>
+
+            <p class="sub">
+                Showing <b>@Model.Providers.Count</b> @(Model.Providers.Count == 1 ? "provider" : "providers")@(chips.Count > 0 ? $" of {Model.Total} in {Model.City}" : "") · sorted by @Model.SortLabel.ToLowerInvariant()
+            </p>
+        </div>
+        <div style="display:flex;gap:10px">
+            <label class="btn b-line" style="cursor:pointer">
+                <i class="bi bi-sliders"></i> Sort:
+                <select name="sort" onchange="document.getElementById('filterForm').submit()"
+                        style="border:0;background:transparent;font:inherit;font-weight:700;cursor:pointer">
+                    <option value="rating" selected="@(Model.Sort == "rating")">Top rated</option>
+                    <option value="price" selected="@(Model.Sort == "price")">Price, low to high</option>
+                    @if (Model.HasCoords)
+                    {
+                        <option value="distance" selected="@(Model.Sort == "distance")">Distance</option>
+                    }
+                </select>
+            </label>
+        </div>
+    </div>
+
+    @if (chips.Count > 0)
+    {
+        <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:18px">
+            @foreach (var chip in chips)
+            {
+                <a class="chip x" href="@Url.Action("Index", "Search", chip.Remove)">@chip.Label <i class="bi bi-x-lg"></i></a>
+            }
+            <a href="@Url.Action("Index", "Search", new { city = Model.City })"
+               style="font-size:13px;color:var(--rose);font-weight:700;align-self:center">Clear all</a>
+        </div>
+    }
+
+    <input type="hidden" name="city" value="@Model.City">
+    <div class="cols">
+        <aside class="card">
+            <div class="sec-t">
+                <h3 style="font-size:17px">Filters</h3>
+                <a href="@Url.Action("Index", "Search", new { city = Model.City })" style="font-size:12.5px;color:var(--rose);font-weight:700">Clear all</a>
+            </div>
+            <div class="filter">
+                <h4>Category</h4>
+                @foreach (var cat in Model.Categories)
+                {
+                    <label class="opt-row">
+                        <input class="gm-input" type="checkbox" name="category" value="@cat.CategoryID"
+                               onchange="this.form.submit()" checked="@Model.CategoryIds.Contains(cat.CategoryID)">
+                        <span class="box"><i class="bi bi-check-lg"></i></span><span>@cat.CategoryName</span>
+                    </label>
+                }
+            </div>
+            <div class="filter">
+                <h4>Price per service</h4>
+                <div class="range" data-gm-range="pr">
+                    <i></i><b class="a"></b><b class="b"></b>
+                    <input type="range" name="price_min" min="@priceFloor" max="@priceCeil" value="@curMin" onchange="this.form.submit()">
+                    <input type="range" name="price_max" min="@priceFloor" max="@priceCeil" value="@curMax" onchange="this.form.submit()">
+                </div>
+                <div class="range-val" data-gm-range-label="pr"><span>SAR @curMin</span><span>SAR @curMax</span></div>
+            </div>
+            <div class="filter">
+                <h4>Rating</h4>
+                <label class="opt-row"><input class="gm-input" type="radio" name="rating" value="4.5" onchange="this.form.submit()" checked="@(Model.MinRating == "4.5")"><span class="box"><i class="bi bi-check-lg"></i></span><span>4.5 and above</span></label>
+                <label class="opt-row"><input class="gm-input" type="radio" name="rating" value="4.0" onchange="this.form.submit()" checked="@(Model.MinRating == "4.0")"><span class="box"><i class="bi bi-check-lg"></i></span><span>4.0 and above</span></label>
+                <label class="opt-row"><input class="gm-input" type="radio" name="rating" value="3.5" onchange="this.form.submit()" checked="@(Model.MinRating == "3.5")"><span class="box"><i class="bi bi-check-lg"></i></span><span>3.5 and above</span></label>
+            </div>
+            @if (Model.HasCoords)
+            {
+                <div class="filter">
+                    <h4>Distance from @district</h4>
+                    <label class="opt-row"><input class="gm-input" type="radio" name="distance" value="5" onchange="this.form.submit()" checked="@(Model.Distance == "5")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Up to 5 km</span></label>
+                    <label class="opt-row"><input class="gm-input" type="radio" name="distance" value="10" onchange="this.form.submit()" checked="@(Model.Distance == "10")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Up to 10 km</span></label>
+                    <label class="opt-row"><input class="gm-input" type="radio" name="distance" value="25" onchange="this.form.submit()" checked="@(Model.Distance == "25")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Up to 25 km</span></label>
+                    <label class="opt-row"><input class="gm-input" type="radio" name="distance" value="any" onchange="this.form.submit()" checked="@(Model.Distance == "any")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Any distance</span></label>
+                </div>
+            }
+            else if (Model.Me is not null)
+            {
+                <div class="filter">
+                    <h4>Distance</h4>
+                    <p style="font-size:12.5px;color:var(--plum-50);line-height:1.55;margin:0">
+                        Save your location in <a href="@Url.Action("Edit", "CustomerProfile")" style="font-weight:700">your profile</a>
+                        to filter providers by how far they are from you.
+                    </p>
+                </div>
+            }
+            <div class="filter">
+                <h4>Service location</h4>
+                <label class="opt-row"><input class="gm-input" type="radio" name="home" value="home" onchange="this.form.submit()" checked="@(Model.Home == "home")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Offers home visits</span></label>
+                <label class="opt-row"><input class="gm-input" type="radio" name="home" value="studio" onchange="this.form.submit()" checked="@(Model.Home == "studio")"><span class="box"><i class="bi bi-check-lg"></i></span><span>Has a studio</span></label>
+            </div>
+        </aside>
+
+        @if (Model.Providers.Count == 0)
+        {
+            <div class="empty">
+                <div class="ic">@await Html.PartialAsync("_Sparkle", "sparkle")</div>
+                <h3>No provider matches these filters</h3>
+                <p>Nobody matches your filters in @Model.City right now.<br>Try widening the distance or the price range.</p>
+                <div style="display:flex;gap:12px;justify-content:center;margin-top:24px">
+                    <a class="btn b-plum" href="@Url.Action("Index", "Search", new { city = Model.City, distance = "25" })">Search within 25 km</a>
+                    <a class="btn b-line" href="@Url.Action("Index", "Search", new { city = Model.City })">Clear all filters</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div>
+                @foreach (var row in Model.Providers)
+                {
+                    @await Html.PartialAsync("_ProviderRow", new ProviderRowModel { Provider = row.Provider, Customer = Model.Me })
+                }
+            </div>
+        }
+    </div>
+</form>

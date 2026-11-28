@@ -1,0 +1,91 @@
+@using System.Globalization
+@using GlowMe.Controllers.Admin
+@using GlowMe.Views.Admin
+@model List<PlanRow>
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Subscription plans";
+    ViewData["active"] = "Subscription plans";
+
+    var anyError = ViewData.ModelState.Any(e => e.Value!.Errors.Count > 0);
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Subscription plans</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+        <h1 class="h-page">Subscription plans</h1>
+        <p class="sub">@Model.Count(p => p.Plan.IsActive) active plans</p>
+    </div>
+    <button class="btn b-plum" data-gm-open="addPlan"><i class="bi bi-plus-lg"></i> Add plan</button>
+</div>
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Plan</th><th class="num">Price</th><th class="num">Duration</th><th class="num">Subscribers</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model)
+                {
+                    var plan = row.Plan;
+                    <tr>
+                        <td>
+                            <b>@plan.PlanName</b>
+                            @if (!string.IsNullOrEmpty(plan.Description))
+                            {
+                                <div style="font-size:12px;color:var(--plum-50)">@(plan.Description.Length > 50 ? plan.Description[..50] + "…" : plan.Description)</div>
+                            }
+                        </td>
+                        <td class="num">SAR @plan.Price.ToString("N2", CultureInfo.InvariantCulture)</td>
+                        <td class="num">@plan.DurationDays days</td>
+                        <td class="num">@row.SubscriptionsCount</td>
+                        <td>
+                            @if (plan.IsActive)
+                            {
+                                <span class="chip ok">Active</span>
+                            }
+                            else
+                            {
+                                <span class="chip">Inactive</span>
+                            }
+                        </td>
+                        <td style="text-align:right;white-space:nowrap">
+                            <button class="btn b-line sm" data-gm-open="plan@(plan.PlanID)">Edit</button>
+                            <form method="POST" action="@Url.Action("Toggle", "AdminPlan", new { plan = plan.PlanID })"
+                                  data-gm-confirm="Providers will no longer be able to pick this plan (or will be able to again)."
+                                  data-gm-confirm-title="Change this plan?" data-gm-confirm-ok="Yes, change it"
+                                  data-gm-confirm-tone="safe" style="display:inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn @(plan.IsActive ? "b-line" : "b-plum") sm">@(plan.IsActive ? "Deactivate" : "Activate")</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@await Html.PartialAsync("_PlanForm", new PlanFormModel
+{
+    Id = "addPlan",
+    Title = "Add plan",
+    Action = Url.Action("Store", "AdminPlan")!,
+    Plan = null,
+})
+@foreach (var row in Model)
+{
+    @await Html.PartialAsync("_PlanForm", new PlanFormModel
+    {
+        Id = "plan" + row.Plan.PlanID,
+        Title = "Edit plan",
+        Action = Url.Action("Update", "AdminPlan", new { plan = row.Plan.PlanID })!,
+        Plan = row.Plan,
+    })
+}
+@if (anyError)
+{
+    <script>document.getElementById('addPlan').hidden=false;</script>
+}

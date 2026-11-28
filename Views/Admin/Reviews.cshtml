@@ -1,0 +1,78 @@
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminReviewsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Reviews";
+    ViewData["active"] = "Reviews";
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Reviews</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g gm-flash"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div class="gm-page-head">
+    <div><h1 class="h-page">Reviews</h1><p class="sub">@Model.Reviews.Total reviews from completed bookings</p></div>
+    <div class="seg">
+        <a href="@Url.Action("Index", "AdminReview")" class="@(string.IsNullOrEmpty(Model.Rating) ? "on" : "")">All</a>
+        @foreach (var r in new[] { 5, 4, 3, 2, 1 })
+        {
+            <a href="@Url.Action("Index", "AdminReview", new { rating = r })" class="@(Model.Rating == r.ToString() ? "on" : "")">@r ★</a>
+        }
+    </div>
+</div>
+
+<div style="margin-top:22px">
+    @if (Model.Reviews.Count > 0)
+    {
+        foreach (var r in Model.Reviews.Items)
+        {
+            <div class="gm-review-row">
+                <div class="top">
+                    @await Html.PartialAsync("_Avatar", new AvatarModel
+                    {
+                        Name = r.Booking!.Customer!.FullName,
+                        Size = 44,
+                        Url = r.Booking.Customer.ProfilePhotoURL,
+                    })
+                    <div style="flex:1">
+                        <b style="font-size:14.5px">@r.Booking.Customer.FullName</b>
+                        <div class="meta">
+                            for <b>@r.Booking.Provider!.BusinessName</b> ·
+                            @string.Join(" + ", r.Booking.Services.Select(s => s.ServiceName)) ·
+                            @Fmt.LongDate(r.CreatedAt)
+                        </div>
+                    </div>
+                    <div class="stars">@await Html.PartialAsync("_Stars", new StarsModel { Rating = r.Rating })</div>
+                </div>
+                @if (!string.IsNullOrEmpty(r.Comment))
+                {
+                    <p>“@r.Comment”</p>
+                }
+                <div class="foot">
+                    <span class="chip">@r.Booking.Ref()</span>
+                    <span style="margin-left:auto"></span>
+
+                    <form method="POST" action="@Url.Action("Destroy", "AdminReview", new { review = r.ReviewID })"
+                          data-gm-confirm="This review will be permanently deleted and the provider's rating will be recalculated."
+                          data-gm-confirm-title="Delete this review?" data-gm-confirm-ok="Delete review">
+                        @Html.AntiForgeryToken()
+                        <button class="btn b-danger sm"><i class="bi bi-trash"></i> Delete</button>
+                    </form>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty">
+            <div class="ic"><i class="bi bi-star"></i></div>
+            <h3>No reviews yet</h3>
+            <p>Reviews appear here once customers rate their completed bookings.</p>
+        </div>
+    }
+    <div class="gm-pager">
+        @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Reviews, Context.Request))
+    </div>
+</div>

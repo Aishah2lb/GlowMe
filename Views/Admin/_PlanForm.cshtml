@@ -1,0 +1,47 @@
+@using System.Globalization
+@model GlowMe.Views.Admin.PlanFormModel
+@{
+    var plan = Model.Plan;
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<div class="scrim gm-dialog" id="@Model.Id" hidden>
+    <div class="dlg" style="max-width:520px">
+        <form method="POST" action="@Model.Action">
+            @Html.AntiForgeryToken()
+            <h3>@Model.Title <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+            <div class="field">
+                <label>Plan name</label>
+                <div class="input @(Err("PlanName") is not null ? "err" : "")">
+                    <i class="bi bi-gem"></i><input name="PlanName" maxlength="60" value="@plan?.PlanName" required>
+                </div>
+                @if (Err("PlanName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+            </div>
+            <div class="field">
+                <label>Description</label>
+                <textarea class="ta" name="Description" maxlength="300" style="height:60px">@plan?.Description</textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="field">
+                    <label>Price (SAR)</label>
+                    <div class="input @(Err("Price") is not null ? "err" : "")">
+                        <i class="bi bi-cash"></i>
+                        <input name="Price" type="number" min="0" step="0.01" value="@plan?.Price.ToString(CultureInfo.InvariantCulture)" required>
+                    </div>
+                    @if (Err("Price") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+                </div>
+                <div class="field">
+                    <label>Duration (days)</label>
+                    <div class="input @(Err("DurationDays") is not null ? "err" : "")">
+                        <i class="bi bi-calendar3"></i>
+                        <input name="DurationDays" type="number" min="1" max="366" value="@plan?.DurationDays" required>
+                    </div>
+                    @if (Err("DurationDays") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                </div>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:18px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Cancel</button>
+                <button type="submit" class="btn b-plum" style="flex:1">Save</button>
+            </div>
+        </form>
+    </div>
+</div>

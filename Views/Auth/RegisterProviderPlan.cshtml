@@ -1,0 +1,96 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.ViewModels.Auth
+@model List<SubscriptionPlan>
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Create account · Choose your plan";
+    ViewData["centered"] = true;
+
+    var draft = ViewData["draft"] as ProviderRegisterViewModel;
+
+    var perks = new[]
+    {
+        "Public profile with your portfolio and prices",
+        "Live calendar — you set your open hours",
+        "GlowMe collects the deposit before every appointment",
+        "Earnings, commission and net amount in one view",
+    };
+
+    var planError = ViewData.ModelState["PlanID"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var firstPlanId = Model.FirstOrDefault()?.PlanID;
+}
+
+@section topbar {
+    <span>Already have an account? <b><a href="@Url.Action("Show", "Auth", new { role = "provider" })">Log in</a></b></span>
+}
+
+<div class="form-wrap" style="max-width:860px">
+    <div class="gm-steps-wide">
+        <div class="steps">
+            <div class="s on"><span class="n"><i class="bi bi-check-lg"></i></span>Account type</div><span class="bar"></span>
+            <div class="s on"><span class="n"><i class="bi bi-check-lg"></i></span>Your details</div><span class="bar"></span>
+            <div class="s on"><span class="n">3</span>Your plan</div><span class="bar"></span>
+            <div class="s"><span class="n">4</span>Verify</div>
+        </div>
+    </div>
+
+    <div style="text-align:center">
+        <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Step 3 of 4 · Service provider</span>
+        <h1>Choose your plan</h1>
+        <p class="sub" style="max-width:540px;margin:12px auto 0">
+            Welcome, @((draft?.FullName ?? "").Split(' ')[0]) — your <b>first month is free</b> on every plan.
+            You are only charged when the free month ends, and you can change or cancel any time.
+        </p>
+    </div>
+
+    @if (planError is not null)
+    {
+        <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@planError</b></div></div>
+    }
+
+    <form method="POST" action="@Url.Action("StoreProviderPlan", "Register")">
+        @Html.AntiForgeryToken()
+        <div class="gm-plan-grid" style="margin-top:26px">
+            @foreach (var plan in Model)
+            {
+                <label class="gm-plan-card">
+                    <input class="gm-input" type="radio" name="PlanID" value="@plan.PlanID" required
+                           checked="@(firstPlanId == plan.PlanID)">
+                    @if (plan.DurationDays >= 365)
+                    {
+                        <span class="tagbest">Best value</span>
+                    }
+                    <span class="radio"></span>
+                    <span class="nm">@plan.PlanName</span>
+                    <div class="pr">
+                        SAR @plan.Price.ToString("N0", CultureInfo.InvariantCulture)
+                        <small>/ @(plan.DurationDays >= 365 ? "year" : "month")</small>
+                    </div>
+                    <p style="font-size:12.5px;color:var(--plum-70);line-height:1.6">@plan.Description</p>
+                    <ul>
+                        <li><i class="bi bi-check-circle-fill"></i> <b>First month free</b></li>
+                        @foreach (var perk in perks)
+                        {
+                            <li><i class="bi bi-check-circle-fill"></i> @perk</li>
+                        }
+                        <li><i class="bi bi-check-circle-fill"></i> 10% commission on completed bookings only</li>
+                    </ul>
+                </label>
+            }
+        </div>
+
+        <div class="banner n" style="margin-top:22px">
+            <i class="bi bi-shield-check"></i>
+            <div>
+                <b>Nothing to pay today</b>
+                We do not ask for card details now. When your free month ends you can pay from the Subscription page in your panel.
+            </div>
+        </div>
+
+        <div class="row-btns">
+            <a class="btn b-line sm" href="@Url.Action("ProviderForm", "Register")">Back</a>
+            <button type="submit" class="btn b-plum">Create my professional account <i class="bi bi-arrow-right"></i></button>
+        </div>
+    </form>
+</div>

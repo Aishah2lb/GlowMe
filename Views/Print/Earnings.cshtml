@@ -1,0 +1,59 @@
+@using System.Globalization
+@model GlowMe.Controllers.Provider.ProviderEarningsViewModel
+@{
+    Layout = "_PrintLayout";
+    ViewData["title"] = "Earnings statement";
+    ViewData["docTitle"] = "Earnings statement";
+    ViewData["docSub"] = Model.Me.BusinessName + " · " + Model.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    ViewData["ref"] = Model.Period.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+    ViewData["back"] = Model.Back;
+}
+
+<div class="sec">
+    <h2>Summary</h2>
+    <div class="panel">
+        <div class="kv"><span>Completed bookings</span><b>@Model.CompletedCount</b></div>
+        <div class="kv"><span>Booking value</span><b>SAR @Model.Value.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+        <div class="kv"><span>GlowMe commission (10%)</span><b>− SAR @Model.Commission.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    </div>
+</div>
+
+<div class="sec">
+    <h2>Completed bookings</h2>
+    <table>
+        <thead><tr><th>Date</th><th>Customer</th><th>Services</th><th class="num">Total</th><th class="num">Commission</th><th class="num">Net</th></tr></thead>
+        <tbody>
+            @if (Model.Rows.Count > 0)
+            {
+                foreach (var b in Model.Rows)
+                {
+                    var paid = b.Payments.Where(p => p.PaymentStatus == "Paid").ToList();
+                    <tr>
+                        <td>
+                            @b.BookingDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)<br>
+                            <span style="color:#8A7A83">@b.Ref()</span>
+                        </td>
+                        <td>@b.Customer!.FullName</td>
+                        <td>@string.Join(" + ", b.Services.Select(s => s.ServiceName))</td>
+                        <td class="num">SAR @paid.Sum(p => p.Amount).ToString("N2", CultureInfo.InvariantCulture)</td>
+                        <td class="num">− SAR @paid.Sum(p => p.CommissionAmount ?? 0).ToString("N2", CultureInfo.InvariantCulture)</td>
+                        <td class="num"><b>SAR @paid.Sum(p => p.ProviderAmount ?? 0).ToString("N2", CultureInfo.InvariantCulture)</b></td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr><td colspan="6">No completed bookings in this month.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="totals">
+    <div class="kv"><span>Booking value</span><b>SAR @Model.Value.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv"><span>GlowMe commission</span><b>− SAR @Model.Commission.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv">
+        <span>Your net earnings for @Model.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</span>
+        <b>SAR @Model.Net.ToString("N2", CultureInfo.InvariantCulture)</b>
+    </div>
+</div>

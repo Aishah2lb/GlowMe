@@ -1,0 +1,89 @@
+@using GlowMe.Views.Admin
+@model GlowMe.Controllers.Admin.AdminCategoriesViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Categories";
+    ViewData["active"] = "Categories";
+
+    var nameError = ViewData.ModelState["CategoryName"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Categories</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g gm-flash"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+@if (TempData["categoryError"] is string categoryError)
+{
+    <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@categoryError</b></div></div>
+}
+<div class="gm-page-head">
+    <div>
+        <h1 class="h-page">Categories</h1>
+        <p class="sub">@Model.Categories.Count categories · @Model.Categories.Sum(c => c.ServicesCount) services in total</p>
+    </div>
+    <button class="btn b-plum" data-gm-open="addCat"><i class="bi bi-plus-lg"></i> Add category</button>
+</div>
+
+<div class="gm-cat-grid">
+    @foreach (var row in Model.Categories)
+    {
+        var used = row.ServicesCount;
+        var cat = row.Category;
+        <article class="gm-cat-card">
+            <img src="@Url.Content(cat.PictureUrl())" alt="@cat.CategoryName">
+            <div class="bd">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <h4>@cat.CategoryName</h4>
+                    <span class="chip" style="margin-left:auto">@used @(used == 1 ? "service" : "services")</span>
+                </div>
+                <p>@(string.IsNullOrEmpty(cat.Description) ? "No description yet." : cat.Description)</p>
+                <div class="foot">
+                    <button class="btn b-line sm" data-gm-open="cat@(cat.CategoryID)"><i class="bi bi-pencil"></i> Edit</button>
+
+                    @if (used == 0)
+                    {
+                        <form method="POST" action="@Url.Action("Destroy", "AdminCategory", new { category = cat.CategoryID })"
+                              data-gm-confirm="@cat.CategoryName will be removed from GlowMe. No service uses it, so nothing else changes."
+                              data-gm-confirm-title="Delete @cat.CategoryName?" data-gm-confirm-ok="Delete category">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn b-line sm b-del"><i class="bi bi-trash"></i> Delete</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn b-line sm b-del is-locked"
+                                data-gm-notice-title="@cat.CategoryName is in use"
+                                data-gm-notice="@used @(used == 1 ? "service" : "services") @(used == 1 ? "is" : "are") listed under this category. Move those services to another category — or delete them — before you can delete @cat.CategoryName.">
+                            <i class="bi bi-lock"></i> Delete
+                        </button>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+@await Html.PartialAsync("_CatForm", new CatFormModel
+{
+    Id = "addCat",
+    Title = "Add category",
+    Action = Url.Action("Store", "AdminCategory")!,
+    Category = null,
+    SupportsImage = Model.SupportsImage,
+})
+@foreach (var row in Model.Categories)
+{
+    @await Html.PartialAsync("_CatForm", new CatFormModel
+    {
+        Id = "cat" + row.Category.CategoryID,
+        Title = "Edit category",
+        Action = Url.Action("Update", "AdminCategory", new { category = row.Category.CategoryID })!,
+        Category = row.Category,
+        SupportsImage = Model.SupportsImage,
+    })
+}
+@if (nameError is not null)
+{
+    <script>document.getElementById('addCat').hidden=false;</script>
+}

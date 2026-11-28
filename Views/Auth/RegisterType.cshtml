@@ -1,0 +1,62 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Create account";
+    ViewData["centered"] = true;
+
+    var sel = Context.Request.Form["account_type"].FirstOrDefault()
+              ?? Context.Session.GetString("register.account_type")
+              ?? "customer";
+
+    var accountTypeError = ViewData.ModelState["account_type"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+@section topbar {
+    <span>Already have an account? <b><a href="@Url.Action("Show", "Auth")">Log in</a></b></span>
+}
+
+<div class="form-wrap">
+    <div style="margin-bottom:26px">
+        <div class="steps">
+            <div class="s on"><span class="n">1</span>Account type</div><span class="bar"></span>
+            <div class="s"><span class="n">2</span>Your details</div><span class="bar"></span>
+            <div class="s"><span class="n">3</span>Verify</div>
+        </div>
+    </div>
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Step 1 of 3</span>
+    <h1>How will you use GlowMe?</h1>
+    <p class="sub">Choose the type of account you need. You can only have one role per email address.</p>
+    @if (accountTypeError is not null)
+    {
+        <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@accountTypeError</b>Pick one to continue.</div></div>
+    }
+    <form method="POST" action="@Url.Action("ChooseType", "Register")">
+        @Html.AntiForgeryToken()
+        <div class="pick">
+            <label class="opt @(sel == "customer" ? "sel" : "")">
+                <input class="gm-input" type="radio" name="account_type" value="customer" required checked="@(sel == "customer")">
+                <span class="ic"><i class="bi bi-person-heart"></i></span>
+                <div>
+                    <h3>I am a customer</h3>
+                    <p>Search providers, check availability, book services and pay a deposit or the full amount.</p>
+                    <div class="tags"><span class="tag on">Free forever</span><span class="tag">No booking fees</span></div>
+                </div>
+                <span class="radio @(sel == "customer" ? "on" : "")"></span>
+            </label>
+            <label class="opt @(sel == "provider" ? "sel" : "")">
+                <input class="gm-input" type="radio" name="account_type" value="provider" required checked="@(sel == "provider")">
+                <span class="ic"><i class="bi bi-scissors"></i></span>
+                <div>
+                    <h3>I am a service provider</h3>
+                    <p>Publish your services, manage your calendar and receive bookings with the deposit already paid.</p>
+                    <div class="tags"><span class="tag">SAR 150 / month</span><span class="tag">First month free</span></div>
+                </div>
+                <span class="radio @(sel == "provider" ? "on" : "")"></span>
+            </label>
+        </div>
+        <div class="row-btns"><button type="submit" class="btn b-plum">Continue <i class="bi bi-arrow-right"></i></button></div>
+    </form>
+    <p class="foot-note">
+        By continuing you agree to our <a href="@Url.Action("Terms", "Static")">Terms</a>
+        and <a href="@Url.Action("Privacy", "Static")">Privacy Policy</a>.
+    </p>
+</div>

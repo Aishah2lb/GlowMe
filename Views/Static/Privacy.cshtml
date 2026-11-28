@@ -1,0 +1,17 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Privacy Policy";
+
+    var previous = Context.Request.Headers.Referer.ToString();
+    if (string.IsNullOrEmpty(previous)) { previous = Url.Content("~/"); }
+}
+
+@section side {
+    <div><h2>Privacy Policy</h2><p class="lead">How GlowMe handles your data.</p></div>
+}
+
+<div class="form-wrap">
+    <h1>Privacy Policy</h1>
+    <p class="sub">Placeholder privacy text for the GlowMe capstone. Passwords are stored hashed, never in plain text; card details never reach our database.</p>
+    <p class="foot-note"><a href="@previous">Go back</a></p>
+</div>

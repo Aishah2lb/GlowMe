@@ -1,0 +1,188 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.ViewModels.Customer.BookCardViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "New booking";
+    ViewData["active"] = "Search";
+
+    var booking = (Booking)ViewData["booking"]!;
+    var payment = (Payment?)ViewData["payment"];
+    var secondsLeft = (int)(ViewData["secondsLeft"] ?? 0);
+    var declined = ViewData["declined"] as string;
+
+    var provider = booking.Provider!;
+    var services = booking.Services.ToList();
+
+    var duration = (int)(booking.EndTime - booking.StartTime).TotalMinutes;
+    var start = Fmt.Time(booking.StartTime);
+    var end = Fmt.Time(booking.EndTime);
+    var total = booking.TotalAmount;
+    var today = payment?.Amount ?? 0m;
+    var remaining = Math.Round(total - today, 2);
+    var isDeposit = payment?.PaymentType == "Deposit";
+    var wallet = payment is not null && (payment.PaymentMethod == "Apple Pay" || payment.PaymentMethod == "STC Pay");
+    var avatarUrl = Img.Url(provider.ProfilePhotoURL);
+    var mm = secondsLeft / 60;
+
+    var vat = Money.Vat(total);
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @provider.BusinessName <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>New booking</b>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <h1 class="h-page">@(isDeposit ? "Pay your deposit" : "Pay for your booking")</h1>
+    <div class="stepper">
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Services</div><span class="ln2"></span>
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Date &amp; time</div><span class="ln2"></span>
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Location</div><span class="ln2"></span>
+        <div class="s on"><span class="n">4</span>Payment</div>
+    </div>
+</div>
+
+<form method="POST" action="@Url.Action("Pay", "BookingFlow", new { booking = booking.BookingID })" id="payForm">
+    @Html.AntiForgeryToken()
+    <div class="cols-book">
+        <div class="card">
+            @if (wallet)
+            {
+                <div class="sec-t"><h3>@payment!.PaymentMethod</h3><span class="chip"><i class="bi bi-shield-lock"></i> Secured by the payment gateway</span></div>
+                @if (declined is not null)
+                {
+                    <div class="banner e"><i class="bi bi-x-octagon-fill"></i><div><b>Your payment was declined</b>Nothing was charged and your slot is held for @mm more minutes.</div></div>
+                }
+                <div class="empty" style="box-shadow:none;padding:40px">
+                    <div class="ic" style="width:70px;height:70px;font-size:30px">
+                        <i class="bi @(payment.PaymentMethod == "Apple Pay" ? "bi-apple" : "bi-wallet2")"></i>
+                    </div>
+                    <h3 style="font-size:22px">Confirm with @payment.PaymentMethod</h3>
+                    <p>You are paying SAR @today.ToString("N2", CultureInfo.InvariantCulture). Confirm to send your request to @provider.FirstName().</p>
+                </div>
+            }
+            else
+            {
+                <div class="sec-t"><h3>@payment?.PaymentMethod details</h3><span class="chip"><i class="bi bi-shield-lock"></i> Secured by the payment gateway</span></div>
+                @if (declined is not null)
+                {
+                    <div class="banner e"><i class="bi bi-x-octagon-fill"></i><div><b>Your bank declined this payment</b>Nothing was charged and your slot is held for @mm more minutes. Try another card or another method.</div></div>
+                }
+                <div class="field">
+                    <label for="card_name">Name on card</label>
+                    <div class="input @(Err("card_name") is not null ? "err" : "")">
+                        <i class="bi bi-person"></i>
+                        <input id="card_name" name="card_name" type="text" maxlength="60" placeholder="SARA ALQAHTANI" value="@Model.card_name">
+                        @if (Err("card_name") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("card_name") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+                </div>
+                <div class="field">
+                    <label for="card_number">Card number</label>
+                    <div class="input @(Err("card_number") is not null || declined is not null ? "err" : "")">
+                        <i class="bi bi-credit-card-2-front"></i>
+                        <input id="card_number" name="card_number" type="text" inputmode="numeric" maxlength="19"
+                               data-gm-card placeholder="5555 4444 3333 2222" value="@Model.card_number">
+                        @if (Err("card_number") is not null || declined is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("card_number") is string e2)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div>
+                    }
+                    else if (declined is not null)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@declined</span></div>
+                    }
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                    <div class="field">
+                        <label for="card_expiry">Expiry date</label>
+                        <div class="input @(Err("card_expiry") is not null ? "err" : "")">
+                            <i class="bi bi-calendar3"></i>
+                            <input id="card_expiry" name="card_expiry" type="text" inputmode="numeric" maxlength="7"
+                                   data-gm-expiry placeholder="MM / YY" value="@Model.card_expiry">
+                        </div>
+                        @if (Err("card_expiry") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                    </div>
+                    <div class="field">
+                        <label for="card_cvc">Security code</label>
+                        <div class="input @(Err("card_cvc") is not null ? "err" : "")">
+                            <i class="bi bi-lock"></i>
+                            <input id="card_cvc" name="card_cvc" type="text" inputmode="numeric" maxlength="3" placeholder="123">
+                        </div>
+                        @if (Err("card_cvc") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+                    </div>
+                </div>
+                <div class="banner n">
+                    <i class="bi bi-info-circle"></i>
+                    <div>
+                        <b>You are paying SAR @today.ToString("N2", CultureInfo.InvariantCulture) today</b>
+                        @if (isDeposit)
+                        {
+                            @:The remaining SAR @remaining.ToString("N2", CultureInfo.InvariantCulture) is paid to @provider.FirstName() after the appointment is completed.
+                        }
+                        else
+                        {
+                            @:Your whole booking is paid now.
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <aside class="card sum">
+            <h3>Your booking</h3>
+            <div style="display:flex;align-items:center;gap:11px;margin:14px 0 8px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:44px;height:44px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 44 })
+                }
+                <div>
+                    <b style="font-size:14.5px">@provider.BusinessName</b>
+                    <div class="stars"><i class="bi bi-star-fill"></i><em>@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) · @provider.City</em></div>
+                </div>
+            </div>
+            @foreach (var s in services)
+            {
+                <div class="line"><span>@s.ServiceName · @s.DurationMinutes min</span><b>SAR @s.Price.ToString("N0", CultureInfo.InvariantCulture)</b></div>
+            }
+            <div class="line"><span><i class="bi bi-calendar2-check"></i> @Fmt.LongDate(booking.BookingDate)</span><b>@start – @end</b></div>
+            <div class="line tot"><span>Total</span><span>SAR @total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            <div class="money">
+                <div class="r"><span>Services total (excl. VAT)</span><span>SAR @vat.Net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>VAT @Money.RatePercent()</span><span>SAR @vat.Vat.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>@(isDeposit ? "Deposit today (25%)" : "Paid today")</span><span>SAR @today.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>Remaining after the service</span><span>SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r big"><span>Total (incl. VAT)</span><span>SAR @total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            </div>
+            <div class="banner n" style="margin-top:14px">
+                <i class="bi bi-clock-history"></i>
+                <div>
+                    <b>Slot held for <span data-gm-countdown="@secondsLeft" data-gm-done="reload">@($"{secondsLeft / 60:00}:{secondsLeft % 60:00}")</span> minutes</b>
+                    After that the slot goes back to other customers.
+                </div>
+            </div>
+            <button type="submit" class="btn b-plum wide" id="payBtn" style="margin-top:18px">
+                @(wallet ? "Confirm and pay SAR " + today.ToString("N2", CultureInfo.InvariantCulture)
+                         : "Pay SAR " + today.ToString("N2", CultureInfo.InvariantCulture) + " and send request")
+            </button>
+            <div class="note">
+                <i class="bi bi-shield-check"></i>
+                <span>Your booking is only confirmed once @provider.FirstName() accepts it. The deposit is refunded if she rejects the request.</span>
+            </div>
+        </aside>
+    </div>
+</form>
+<script>
+    document.getElementById('payForm').addEventListener('submit', function () {
+        var b = document.getElementById('payBtn'); b.classList.add('load'); b.textContent = 'Processing…';
+    });
+</script>

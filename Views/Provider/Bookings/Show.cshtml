@@ -1,0 +1,179 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderBookingShowViewModel
+@{
+    Layout = "_ProviderLayout";
+
+    var booking = Model.Booking;
+    var cust = booking.Customer!;
+
+    ViewData["title"] = booking.Ref();
+    ViewData["active"] = "Schedule";
+
+    var curl = Img.Url(cust.ProfilePhotoURL);
+    var start = Fmt.Time(booking.StartTime);
+    var end = Fmt.Time(booking.EndTime);
+    var commission = Math.Round(booking.TotalAmount * 0.10m, 2);
+    var net = Math.Round(booking.TotalAmount - commission, 2);
+    var deposit = booking.Payments.FirstOrDefault(p =>
+        (p.PaymentType == "Deposit" || p.PaymentType == "Full payment") && p.PaymentStatus == "Paid");
+    var remaining = booking.RemainingAmount();
+}
+
+<div class="crumbs">
+    Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    Schedule <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>@booking.Ref()</b>
+</div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <h1 class="h-page">@string.Join(" + ", booking.Services.Select(s => s.ServiceName))</h1>
+        <p class="sub">Booking @booking.Ref() · @cust.FullName · @Fmt.LongDate(booking.BookingDate) @start – @end</p>
+    </div>
+    @await Html.PartialAsync("_Status", new StatusModel
+    {
+        Status = booking.BookingStatus,
+        Shell = "provider",
+        Label = booking.BookingStatus == "Accepted" && booking.BookingDate.Date == DateTime.Today ? "Accepted · today" : null,
+    })
+</div>
+@if (Model.EndPassed && booking.BookingStatus == "Accepted")
+{
+    <div class="banner g" style="max-width:none">
+        <i class="bi bi-check-circle-fill"></i>
+        <div><b>This appointment finished at @end</b>Mark it as completed so the customer can pay the rest and leave a review.</div>
+    </div>
+}
+<div class="cols2">
+    <div>
+        <div class="card">
+            <h3>Appointment details</h3>
+            <div class="rows" style="margin-top:12px">
+                <div class="r">
+                    <span>Services</span>
+                    <b>
+                        @{ var first = true; }
+                        @foreach (var bs in booking.BookingServices)
+                        {
+                            if (!first) { <br /> }
+                            first = false;
+                            @:@bs.Service?.ServiceName (@bs.Service?.DurationMinutes min) · SAR @bs.PriceAtBooking.ToString("N0", CultureInfo.InvariantCulture)
+                        }
+                    </b>
+                </div>
+                <div class="r"><span>Date and time</span><b>@Fmt.LongDate(booking.BookingDate) · @start – @end</b></div>
+                <div class="r"><span>Location</span><b>@booking.LocationType · @booking.LocationAddress</b></div>
+                @if (!string.IsNullOrEmpty(booking.Notes))
+                {
+                    <div class="r"><span>Customer note</span><b>"@booking.Notes"</b></div>
+                }
+            </div>
+        </div>
+        <div class="card" style="margin-top:22px">
+            <div class="sec-t">
+                <h3 style="font-size:18px">About this customer</h3>
+                @if (Model.Returning)
+                {
+                    <span class="chip rose">Returning customer</span>
+                }
+            </div>
+            <div style="display:flex;align-items:center;gap:14px">
+                @if (curl is not null)
+                {
+                    <img src="@Url.Content(curl)" style="width:56px;height:56px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = cust.FullName, Size = 56 })
+                }
+                <div>
+                    <b style="font-size:15px">@cust.FullName</b>
+                    <div style="font-size:12.5px;color:var(--plum-50);margin-top:3px">@cust.City · @cust.PhoneNumber</div>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:26px;text-align:center">
+                    <div>
+                        <div style="font-family:var(--serif);font-size:22px;font-weight:600">@Model.WithYou</div>
+                        <div style="font-size:11.5px;color:var(--plum-50)">With you</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div>
+        <aside class="card">
+            <h3>What you will earn</h3>
+            <div class="money">
+                <div class="r"><span>Booking total</span><span>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>GlowMe commission (10%)</span><span>− SAR @commission.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r big"><span>Your net amount</span><span>SAR @net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            </div>
+            <div class="rows" style="margin-top:14px">
+                <div class="r"><span>Deposit already paid</span><b style="color:var(--ok)">SAR @((deposit?.Amount ?? 0).ToString("N2", CultureInfo.InvariantCulture))</b></div>
+                <div class="r"><span>Customer pays you after</span><b>SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:20px">
+                @if (Model.EndPassed)
+                {
+                    <button class="btn b-plum" style="flex:1" data-gm-open="completeDlg"><i class="bi bi-check2-all"></i> Mark as completed</button>
+                }
+                else
+                {
+                    <span class="btn b-dis" style="flex:1">Mark as completed after @end</span>
+                }
+                <a class="btn b-line" href="#" data-gm-chat-open="@cust.CustomerID"><i class="bi bi-chat-dots"></i></a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@if (Model.EndPassed && booking.BookingStatus == "Accepted")
+{
+    <div class="scrim gm-dialog" id="completeDlg" hidden>
+        <div class="dlg">
+            <form method="POST" action="@Url.Action("Complete", "ProviderRequest", new { booking = booking.BookingID })">
+                @Html.AntiForgeryToken()
+                <h3>Mark this booking as completed? <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+                <p style="font-size:14px;color:var(--plum-70);margin-top:10px">
+                    Confirm the service was delivered. @cust.FirstName() will be asked to pay the remaining amount and to rate you.
+                </p>
+                <div class="money" style="margin-top:18px">
+                    <div class="r"><span>Booking total</span><span>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                    <div class="r"><span>Deposit already paid online</span><span>SAR @((deposit?.Amount ?? 0).ToString("N2", CultureInfo.InvariantCulture))</span></div>
+                    <div class="r big"><span>Remaining to collect</span><span>SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                </div>
+                @if (remaining > 0.009m)
+                {
+                    <div style="margin-top:18px">
+                        <label style="display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--plum-50);margin-bottom:10px">
+                            How was the rest paid?
+                        </label>
+                        <label class="rsn sel">
+                            <input class="gm-input" type="radio" name="rest_method" value="Online" checked>
+                            <span class="radio on"></span> Online through GlowMe · @deposit?.PaymentMethod
+                        </label>
+                        <label class="rsn">
+                            <input class="gm-input" type="radio" name="rest_method" value="Cash">
+                            <span class="radio"></span> Cash on the day
+                        </label>
+                    </div>
+                }
+                <div class="banner n">
+                    <i class="bi bi-percent"></i>
+                    <div>
+                        <b>GlowMe takes SAR @commission.ToString("N2", CultureInfo.InvariantCulture) (10%) from this booking</b>
+                        Your net amount of SAR @net.ToString("N2", CultureInfo.InvariantCulture) is added to your
+                        @DateTime.Today.ToString("MMMM", CultureInfo.InvariantCulture) earnings.
+                    </div>
+                </div>
+                <div style="display:flex;gap:12px;margin-top:22px">
+                    <button type="button" class="btn b-line" style="flex:1" data-gm-close>Not yet</button>
+                    <button type="submit" class="btn b-ok" style="flex:1"><i class="bi bi-check2-all"></i> Yes, it is completed</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

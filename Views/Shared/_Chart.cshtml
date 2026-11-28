@@ -1,0 +1,58 @@
+@model GlowMe.Views.Shared.ChartModel
+@{
+    var config = new
+    {
+        type = Model.Type,
+        data = new
+        {
+            labels = Model.Labels,
+            datasets = Model.Series.Select(s => new { label = s.Label, data = s.Data }),
+        },
+    };
+    var json = System.Text.Json.JsonSerializer.Serialize(config);
+}
+<div style="margin-top:15px;" class="gm-chart-card">
+    <div class="sec-t">
+        <h3>@ViewData["chartTitle"]</h3>
+        @if (ViewData["chartSub"] is not null)
+        {
+            <span style="font-size:12.5px;color:var(--plum-50)">@ViewData["chartSub"]</span>
+        }
+    </div>
+    <div class="gm-chart-wrap"><canvas id="@Model.Id"></canvas></div>
+</div>
+<script>
+  (function () {
+    function draw() {
+      if (!window.Chart) { return setTimeout(draw, 60); }
+      var css = getComputedStyle(document.documentElement);
+      var plum = css.getPropertyValue('--plum').trim() || '#30232D';
+      var rose = css.getPropertyValue('--rose').trim() || '#BA969F';
+      var sand = css.getPropertyValue('--sand').trim() || '#DAC9B9';
+      Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+      Chart.defaults.color = css.getPropertyValue('--plum-50').trim() || '#8A7A83';
+      var cfg = @Html.Raw(json);
+      var palette = [plum, rose, sand];
+      cfg.data.datasets.forEach(function (ds, i) {
+        var c = palette[i % palette.length];
+        if (ds.type === 'line' || cfg.type === 'line') {
+          ds.borderColor = c; ds.backgroundColor = c + '22'; ds.tension = .38;
+          ds.borderWidth = 2.5; ds.pointRadius = 3; ds.pointBackgroundColor = c; ds.fill = true;
+        } else {
+          ds.backgroundColor = c; ds.borderRadius = 8; ds.borderSkipped = false; ds.maxBarThickness = 34;
+        }
+      });
+      cfg.options = Object.assign({
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: cfg.data.datasets.length > 1, labels: { usePointStyle: true, boxWidth: 8, padding: 16 } } },
+        scales: {
+          x: { grid: { display: false }, border: { display: false } },
+          y: { beginAtZero: true, border: { display: false },
+               grid: { color: 'rgba(48,35,45,.07)' }, ticks: { maxTicksLimit: 5 } }
+        }
+      }, cfg.options || {});
+      new Chart(document.getElementById('@Model.Id'), cfg);
+    }
+    document.addEventListener('DOMContentLoaded', draw);
+  })();
+</script>

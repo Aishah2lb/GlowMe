@@ -1,0 +1,19 @@
+@model GlowMe.Views.Shared.AvatarModel
+@{
+    var parts = System.Text.RegularExpressions.Regex.Split((Model.Name ?? "").Trim(), @"\s+");
+    var initials = ((parts.Length > 0 && parts[0].Length > 0 ? parts[0].Substring(0, 1) : "")
+                  + (parts.Length > 1 && parts[1].Length > 0 ? parts[1].Substring(0, 1) : "")).ToUpperInvariant();
+    var src = GlowMe.Support.Img.Url(Model.Url);
+    var fs = Math.Round(Model.Size * 0.4, 1);
+}
+@if (src is not null)
+{
+    <img src="@Url.Content(src)" alt="@Model.Name" class="@Model.ImgClass"
+         style="width:@(Model.Size)px;height:@(Model.Size)px;object-fit:cover">
+}
+else
+{
+    <span class="gm-av @Model.Class" style="width:@(Model.Size)px;height:@(Model.Size)px;font-size:@(fs)px">
+        @(string.IsNullOrEmpty(initials) ? "GM" : initials)
+    </span>
+}

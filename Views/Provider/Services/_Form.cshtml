@@ -1,0 +1,71 @@
+@using System.Globalization
+@using GlowMe.Models
+@model GlowMe.Views.Provider.ServiceFormModel
+@{
+    var svc = Model.Service;
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<div class="scrim gm-dialog" id="@Model.Id" hidden>
+    <div class="dlg" style="max-width:560px">
+        <form method="POST" action="@Model.Action">
+            @Html.AntiForgeryToken()
+            <h3>@Model.Title <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+            <div class="field">
+                <label>Service name</label>
+                <div class="input @(Err("ServiceName") is not null ? "err" : "")">
+                    <i class="bi bi-scissors"></i>
+                    <input name="ServiceName" type="text" maxlength="100" value="@svc?.ServiceName" required>
+                </div>
+                @if (Err("ServiceName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+            </div>
+            <div class="field">
+                <label>Category</label>
+                <div class="input @(Err("CategoryID") is not null ? "err" : "")">
+                    <i class="bi bi-tag"></i>
+                    <select name="CategoryID" required>
+                        <option value="" disabled selected="@(svc is null)">Choose a category</option>
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.CategoryID" selected="@(svc?.CategoryID == c.CategoryID)">@c.CategoryName</option>
+                        }
+                    </select>
+                    <i class="bi bi-chevron-down"></i>
+                </div>
+                @if (Err("CategoryID") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+            </div>
+            <div class="field">
+                <label>Description</label>
+                <textarea class="ta" name="Description" maxlength="500" style="height:70px">@svc?.Description</textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="field">
+                    <label>Price (SAR)</label>
+                    <div class="input @(Err("Price") is not null ? "err" : "")">
+                        <i class="bi bi-cash"></i>
+                        <input name="Price" type="number" min="10" max="10000" step="0.01"
+                               value="@svc?.Price.ToString(CultureInfo.InvariantCulture)" required>
+                    </div>
+                    @if (Err("Price") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                </div>
+                <div class="field">
+                    <label>Duration (min)</label>
+                    <div class="input @(Err("DurationMinutes") is not null ? "err" : "")">
+                        <i class="bi bi-clock"></i>
+                        <select name="DurationMinutes" required>
+                            @for (var mdur = 15; mdur <= 480; mdur += 15)
+                            {
+                                <option value="@mdur" selected="@(svc?.DurationMinutes == mdur)">@mdur min</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down"></i>
+                    </div>
+                    @if (Err("DurationMinutes") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+                </div>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:20px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Cancel</button>
+                <button type="submit" class="btn b-plum" style="flex:1">Save service</button>
+            </div>
+        </form>
+    </div>
+</div>

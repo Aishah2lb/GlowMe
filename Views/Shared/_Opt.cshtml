@@ -1,0 +1,14 @@
+@model GlowMe.Views.Shared.OptModel
+@{
+    var checkedNow = Model.Selected;
+    var err = ViewData.ModelState[Model.Name]?.Errors.Count > 0;
+}
+<label class="opt @(checkedNow ? "sel" : "") @(err ? "err" : "")">
+    <input class="gm-input" type="radio" name="@Model.Name" value="@Model.Value" checked="@checkedNow">
+    @if (Model.Icon is not null)
+    {
+        <span class="ic"><i class="bi @Model.Icon"></i></span>
+    }
+    <div><b>@Model.Title</b>@if (Model.Text is not null){<p>@Model.Text</p>}</div>
+    <span class="radio @(checkedNow ? "on" : "")"></span>
+</label>

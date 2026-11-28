@@ -1,0 +1,139 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model Booking
+@{
+    Layout = "_AdminLayout";
+
+    var c = Model.Customer!;
+    var p = Model.Provider!;
+
+    ViewData["title"] = Model.Ref();
+    ViewData["active"] = "Bookings";
+
+    var start = Fmt.Time(Model.StartTime);
+    var end = Fmt.Time(Model.EndTime);
+    var paid = Model.Payments.Where(x => x.PaymentStatus == "Paid").ToList();
+}
+
+<div class="crumbs">
+    Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    <a href="@Url.Action("Index", "AdminBooking")">Bookings</a>
+    <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>@Model.Ref()</b>
+</div>
+<div class="gm-page-head">
+    <div>
+        <h1 class="h-page">@string.Join(" + ", Model.Services.Select(s => s.ServiceName))</h1>
+        <p class="sub">@Model.Ref() · created @Model.CreatedAt.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)</p>
+    </div>
+    <div class="gm-toolbar">
+        @await Html.PartialAsync("_Status", new StatusModel { Status = Model.BookingStatus, Shell = "provider" })
+        <a class="btn b-line" href="@Url.Action("Invoice", "AdminBooking", new { booking = Model.BookingID })"
+           target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print invoice</a>
+    </div>
+</div>
+
+<div class="cols2">
+    <div>
+        <div class="card">
+            <div class="sec-t"><h3>Appointment</h3></div>
+            <div class="rows">
+                <div class="r"><span>Date and time</span><b>@Fmt.LongDate(Model.BookingDate) · @start – @end</b></div>
+                <div class="r">
+                    <span>Services</span>
+                    <b>@string.Join(", ", Model.Services.Select(s => s.ServiceName + " (" + s.DurationMinutes + " min)"))</b>
+                </div>
+                <div class="r"><span>Location</span><b>@Model.LocationType · @Model.LocationAddress</b></div>
+                <div class="r"><span>Payment option</span><b>@Model.PaymentOption</b></div>
+                @if (!string.IsNullOrEmpty(Model.Notes))
+                {
+                    <div class="r"><span>Customer note</span><b>@Model.Notes</b></div>
+                }
+                @if (!string.IsNullOrEmpty(Model.CancellationReason))
+                {
+                    <div class="r"><span>Reason</span><b>@Model.CancellationReason</b></div>
+                }
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:22px">
+            <div class="sec-t"><h3>Payments</h3></div>
+            <div class="md-table-scroll">
+                <table class="tbl">
+                    <thead><tr><th>Date</th><th>Type</th><th>Method</th><th>Reference</th><th>Status</th><th class="num">Amount</th><th class="num">Commission</th></tr></thead>
+                    <tbody>
+                        @if (Model.Payments.Count > 0)
+                        {
+                            foreach (var pay in Model.Payments.OrderBy(x => x.PaymentID))
+                            {
+                                <tr>
+                                    <td>@(pay.PaidAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                                    <td>@pay.PaymentType</td>
+                                    <td>@pay.PaymentMethod</td>
+                                    <td>@(pay.TransactionReference ?? "—")</td>
+                                    <td>
+                                        <span class="chip @(pay.PaymentStatus == "Paid" ? "ok" : pay.PaymentStatus == "Pending" ? "" : "warn")">@pay.PaymentStatus</span>
+                                    </td>
+                                    <td class="num">SAR @pay.Amount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@(pay.CommissionAmount is not null ? "SAR " + pay.CommissionAmount.Value.ToString("N2", CultureInfo.InvariantCulture) : "—")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="7" class="gm-empty-sm">No payments recorded.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.Review is not null)
+        {
+            <div class="card" style="margin-top:22px">
+                <div class="sec-t">
+                    <h3>Review</h3>
+                    <span class="chip @(Model.Review.ReviewStatus == "Visible" ? "ok" : "warn")">@Model.Review.ReviewStatus</span>
+                </div>
+                <div class="stars">@await Html.PartialAsync("_Stars", new StarsModel { Rating = Model.Review.Rating })</div>
+                @if (!string.IsNullOrEmpty(Model.Review.Comment))
+                {
+                    <p style="font-size:13.5px;color:var(--plum-70);margin-top:10px;line-height:1.7">@Model.Review.Comment</p>
+                }
+            </div>
+        }
+    </div>
+
+    <div>
+        <aside class="card">
+            <div class="sec-t"><h3 style="font-size:18px">Customer</h3></div>
+            <div style="display:flex;align-items:center;gap:12px">
+                @await Html.PartialAsync("_Avatar", new AvatarModel { Name = c.FullName, Size = 48, Url = c.ProfilePhotoURL })
+                <div>
+                    <b style="font-size:14.5px">@c.FullName</b>
+                    <div style="font-size:12.5px;color:var(--plum-50)">@c.Email<br>@c.PhoneNumber · @c.City</div>
+                </div>
+            </div>
+        </aside>
+        <aside class="card" style="margin-top:20px">
+            <div class="sec-t"><h3 style="font-size:18px">Provider</h3></div>
+            <div style="display:flex;align-items:center;gap:12px">
+                @await Html.PartialAsync("_Avatar", new AvatarModel { Name = p.FullName, Size = 48, Url = p.ProfilePhotoURL })
+                <div>
+                    <b style="font-size:14.5px">@p.BusinessName</b>
+                    <div style="font-size:12.5px;color:var(--plum-50)">@p.FullName<br>@p.PhoneNumber · @p.City</div>
+                </div>
+            </div>
+        </aside>
+        <aside class="card sum" style="margin-top:20px">
+            <h3>Money</h3>
+            <div class="money" style="margin-top:12px">
+                <div class="r"><span>Booking total</span><span>SAR @Model.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>Paid</span><span>SAR @Model.PaidAmount().ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>GlowMe commission</span><span>SAR @paid.Sum(x => x.CommissionAmount ?? 0).ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r big"><span>Remaining</span><span>SAR @Model.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            </div>
+        </aside>
+    </div>
+</div>

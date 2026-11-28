@@ -1,0 +1,18 @@
+@model string
+@{
+    var map = new Dictionary<string, (string Icon, string Tone)>
+    {
+        ["Booking request"]     = ("bi-calendar-plus", "rose"),
+        ["Booking accepted"]    = ("bi-check-circle", "ok"),
+        ["Booking rejected"]    = ("bi-x-circle", "warn"),
+        ["Booking rescheduled"] = ("bi-calendar2-event", "rose"),
+        ["Booking cancelled"]   = ("bi-x-circle", "warn"),
+        ["Booking completed"]   = ("bi-star", "ok"),
+        ["Payment"]             = ("bi-wallet2", "ok"),
+        ["Message"]             = ("bi-chat-dots", "rose"),
+        ["Review"]              = ("bi-star-fill", "ok"),
+        ["Subscription"]        = ("bi-arrow-repeat", "rose"),
+    };
+    var (icon, tone) = map.TryGetValue(Model, out var hit) ? hit : ("bi-bell", "rose");
+}
+<span class="ic @tone"><i class="bi @icon"></i></span>

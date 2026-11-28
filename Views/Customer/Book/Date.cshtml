@@ -1,0 +1,192 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.BookDateViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "New booking";
+    ViewData["active"] = "Search";
+
+    var provider = Model.Provider;
+
+    var first = new DateTime(Model.Y, Model.M, 1);
+    var monthName = first.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    var lead = (int)first.DayOfWeek;
+    var prev = first.AddMonths(-1).ToString("yyyy-MM");
+    var next = first.AddMonths(1).ToString("yyyy-MM");
+
+    var total = Math.Round(Model.Services.Sum(s => s.Price), 2);
+    var avatarUrl = Img.Url(provider.ProfilePhotoURL);
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @provider.BusinessName <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>New booking</b>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <h1 class="h-page">When would you like it?</h1>
+    <div class="stepper">
+        <div class="s done"><span class="n"><i class="bi bi-check-lg"></i></span>Services</div><span class="ln2"></span>
+        <div class="s on"><span class="n">2</span>Date &amp; time</div><span class="ln2"></span>
+        <div class="s"><span class="n">3</span>Location</div><span class="ln2"></span>
+        <div class="s"><span class="n">4</span>Payment</div>
+    </div>
+</div>
+
+<form method="POST" action="@Url.Action("StoreDate", "BookingFlow", new { provider = provider.ProviderID })" id="dateForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="BookingDate" value="@Model.Selected">
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t">
+                <h3>@monthName</h3>
+                <div style="display:flex;gap:8px">
+                    <a class="icon-btn" style="width:34px;height:34px"
+                       href="@Url.Action("Date", "BookingFlow", new { provider = provider.ProviderID, month = prev })"><i class="bi bi-chevron-left"></i></a>
+                    <a class="icon-btn" style="width:34px;height:34px"
+                       href="@Url.Action("Date", "BookingFlow", new { provider = provider.ProviderID, month = next })"><i class="bi bi-chevron-right"></i></a>
+                </div>
+            </div>
+            <div class="cal">
+                <div class="dh">Sun</div><div class="dh">Mon</div><div class="dh">Tue</div><div class="dh">Wed</div><div class="dh">Thu</div><div class="dh">Fri</div><div class="dh">Sat</div>
+                @for (var i = 0; i < lead; i++)
+                {
+                    <div></div>
+                }
+                @foreach (var cell in Model.Calendar)
+                {
+                    var dayNum = DateTime.Parse(cell.Key).Day;
+                    if (cell.Value.Status == "open")
+                    {
+                        <a class="day @(Model.Selected == cell.Key ? "on" : "")"
+                           href="@Url.Action("Date", "BookingFlow", new { provider = provider.ProviderID, month = Model.Month, d = cell.Key })">
+                            @dayNum<small>@cell.Value.Slots slots</small>
+                        </a>
+                    }
+                    else if (cell.Value.Status == "full")
+                    {
+                        <div class="day full">@dayNum<small>Full</small></div>
+                    }
+                    else if (cell.Value.Status == "closed")
+                    {
+                        <div class="day off">@dayNum<small>Closed</small></div>
+                    }
+                    else
+                    {
+                        <div class="day off">@dayNum<small></small></div>
+                    }
+                }
+            </div>
+
+            @if (Model.Selected is not null && !Model.Closed && Model.Slots.Count > 0)
+            {
+                <div class="sec-t" style="margin-top:26px">
+                    <h3 style="font-size:17px">Free slots on @Fmt.LongDate(DateTime.Parse(Model.Selected))</h3>
+                    <span style="font-size:12.5px;color:var(--plum-50)">Your services need @Model.Duration minutes</span>
+                </div>
+                <div class="slots">
+                    @foreach (var slot in Model.Slots)
+                    {
+                        <label class="slot">
+                            <input class="gm-input slot-radio" type="radio" name="StartTime" value="@slot" data-dur="@Model.Duration" required>@slot
+                        </label>
+                    }
+                </div>
+                <div class="legend">
+                    <span><i style="background:#fff;border:1.5px solid var(--line)"></i> Available</span>
+                    <span><i style="background:var(--plum)"></i> Selected</span>
+                    <span><i style="background:var(--sand-25)"></i> Blocked by the provider</span>
+                </div>
+                <div class="banner n" id="runBanner" hidden>
+                    <i class="bi bi-info-circle"></i>
+                    <div><b id="runText"></b> @provider.FirstName() blocks the time right after your booking, so nobody else can take it.</div>
+                </div>
+                @if (ViewData.ModelState["StartTime"]?.Errors.FirstOrDefault()?.ErrorMessage is string startErr)
+                {
+                    <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@startErr</b></div></div>
+                }
+            }
+            else if (Model.Selected is not null && Model.Closed)
+            {
+                <div class="banner e">
+                    <i class="bi bi-calendar2-x"></i>
+                    <div><b>@Fmt.LongDate(DateTime.Parse(Model.Selected)) is closed</b>@provider.FirstName() is not taking bookings that day.</div>
+                </div>
+            }
+            else if (Model.Selected is not null)
+            {
+                <div class="banner e">
+                    <i class="bi bi-calendar2-x"></i>
+                    <div>
+                        <b>@Fmt.LongDate(DateTime.Parse(Model.Selected)) has no free slot</b>
+                        @if (Model.NextDays.Count > 0)
+                        {
+                            @:The closest days with @Model.Duration free minutes are @string.Join(" and ", Model.NextDays.Select(d => Fmt.LongDate(d))).
+                        }
+                    </div>
+                </div>
+                <div class="empty" style="box-shadow:none;background:var(--sand-25);margin-top:18px;padding:40px">
+                    <div class="ic" style="width:70px;height:70px;font-size:28px"><i class="bi bi-calendar2-week"></i></div>
+                    <h3 style="font-size:20px">Nothing free on this day</h3>
+                    <p>Pick another day with enough free minutes for your services.</p>
+                    @if (Model.NextDays.Count > 0)
+                    {
+                        <div style="display:flex;gap:12px;justify-content:center;margin-top:22px">
+                            <a class="btn b-plum"
+                               href="@Url.Action("Date", "BookingFlow", new { provider = provider.ProviderID, month = Model.NextDays[0].ToString("yyyy-MM"), d = Model.NextDays[0].ToString("yyyy-MM-dd") })">
+                                See @Fmt.LongDate(Model.NextDays[0])
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <aside class="card sum">
+            <h3>Your booking</h3>
+            <div style="display:flex;align-items:center;gap:11px;margin:14px 0 8px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:44px;height:44px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = provider.FullName, Size = 44 })
+                }
+                <div>
+                    <b style="font-size:14.5px">@provider.BusinessName</b>
+                    <div class="stars"><i class="bi bi-star-fill"></i><em>@((provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)) · @provider.City</em></div>
+                </div>
+            </div>
+            @foreach (var s in Model.Services)
+            {
+                <div class="line"><span>@s.ServiceName · @s.DurationMinutes min</span><b>SAR @s.Price.ToString("N0", CultureInfo.InvariantCulture)</b></div>
+            }
+            <div class="line" id="dtLine" hidden>
+                <span><i class="bi bi-calendar2-check"></i> @(Model.Selected is not null ? Fmt.LongDate(DateTime.Parse(Model.Selected)) : "")</span>
+                <b id="dtTime"></b>
+            </div>
+            <div class="line tot"><span>Total</span><span>SAR @total.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            <button type="submit" class="btn b-dis wide" id="dateContinue" style="margin-top:18px" disabled>Continue to location</button>
+            <div class="note">
+                <i class="bi bi-shield-check"></i>
+                <span>Your booking is only confirmed once @provider.FirstName() accepts it. The deposit is refunded if she rejects the request.</span>
+            </div>
+        </aside>
+    </div>
+</form>
+<script>
+  (function () {
+    var radios = Array.prototype.slice.call(document.querySelectorAll('.slot-radio'));
+    var btn = document.getElementById('dateContinue'), banner = document.getElementById('runBanner'), runText = document.getElementById('runText');
+    var dtLine = document.getElementById('dtLine'), dtTime = document.getElementById('dtTime');
+    function addMin(t, m){ var p=t.split(':'); var d=new Date(2000,0,1,+p[0],+p[1]); d.setMinutes(d.getMinutes()+m); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+    radios.forEach(function(r){ r.addEventListener('change', function(){
+      radios.forEach(function(x){ x.closest('.slot').classList.toggle('on', x.checked); });
+      var end = addMin(r.value, parseInt(r.dataset.dur,10));
+      if (banner){ banner.hidden=false; runText.textContent='Your appointment will run '+r.value+' – '+end; }
+      if (dtLine){ dtLine.hidden=false; dtTime.textContent=r.value+' – '+end; }
+      btn.disabled=false; btn.classList.remove('b-dis'); btn.classList.add('b-plum');
+    }); });
+  })();
+</script>

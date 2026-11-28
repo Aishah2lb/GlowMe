@@ -1,0 +1,140 @@
+@using GlowMe.Data
+@using GlowMe.Support
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Db
+@{
+    Layout = null;
+    ViewData["shellCss"] = "gm-customer.css";
+    ViewData["title"] ??= "GlowMe";
+    var active = ViewData["active"]?.ToString() ?? "Home";
+
+    var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var meId = User.IsInRole("customer") && int.TryParse(claim, out var cid) ? cid : (int?)null;
+    var me = meId is null ? null : Db.Customers.Find(meId);
+
+    var notifs = me is null
+        ? new List<GlowMe.Models.Notification>()
+        : Db.Notifications.Where(n => n.CustomerID == me.CustomerID)
+            .OrderByDescending(n => n.CreatedAt).Take(8).ToList();
+
+    var unread = me is null ? 0 : Db.Notifications.Count(n => n.CustomerID == me.CustomerID && !n.IsRead);
+
+    var unreadMsgs = me is null
+        ? 0
+        : Db.Messages.Count(m => m.CustomerID == me.CustomerID && m.SenderType == "Provider" && !m.IsRead);
+
+    var navItems = me is not null
+        ? new Dictionary<string, string>
+          {
+              ["Home"] = Url.Action("Index", "Home")!,
+              ["Search"] = Url.Action("Index", "Search")!,
+              ["My bookings"] = Url.Action("Index", "CustomerBooking")!,
+              ["Favourites"] = Url.Action("Index", "Favourite")!,
+              ["Messages"] = Url.Action("Index", "CustomerMessage")!,
+          }
+        : new Dictionary<string, string>
+          {
+              ["Home"] = Url.Action("Index", "Landing")!,
+              ["Services"] = Url.Action("Index", "Search")!,
+              ["Providers"] = Url.Action("Index", "Search")!,
+          };
+
+    var searchCity = me?.City ?? GlowMeOptions.Cities[0];
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    @await Html.PartialAsync("_Head")
+</head>
+<body class="gm-customer" data-gm-chat="@Url.Content("~/chat")" data-gm-chat-unread="@unreadMsgs">
+<div class="frame">
+    <header class="bar">
+        <button type="button" class="md-burger" data-md-toggle aria-label="Menu" aria-expanded="false"><i class="bi bi-list"></i></button>
+        <a href="@Url.Action("Index", "Home")"><img class="brand" src="~/img/logo_plum.png" alt="GlowMe"></a>
+        <nav>
+            @foreach (var item in navItems)
+            {
+                <a href="@item.Value" class="@(active == item.Key ? "on" : "")">@item.Key</a>
+            }
+        </nav>
+        <span class="sp"></span>
+        <form class="mini-search" method="GET" action="@Url.Action("Index", "Search")">
+            <i class="bi bi-search"></i>
+            <input type="text" name="service" placeholder="Search services or providers in @searchCity"
+                   value="@Context.Request.Query["service"]">
+        </form>
+        @if (me is null)
+        {
+            <div class="d-flex align-items-center gap-3">
+                <a class="btn b-line sm" href="@Url.Action("Show", "Auth")">Log in</a>
+                <a class="btn b-plum sm" href="@Url.Action("Type", "Register")">Create account</a>
+            </div>
+        }
+        else
+        {
+            <div class="pos">
+                <div class="icon-btn" data-gm-pop="notifPanel">
+                    <i class="bi bi-bell"></i>
+                    @if (unread > 0)
+                    {
+                        <span class="dot"></span>
+                    }
+                </div>
+                <div class="panel" id="notifPanel" data-gm-popover hidden>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                        <b style="font-size:15px">Notifications</b>
+                        <a href="@Url.Action("Index", "CustomerNotification")" style="font-size:12.5px;color:var(--rose);font-weight:700">See all</a>
+                    </div>
+                    @if (notifs.Count > 0)
+                    {
+                        foreach (var n in notifs)
+                        {
+                            <div class="nrow @(n.IsRead ? "" : "unread")">
+                                @await Html.PartialAsync("_NotifIcon", n.NotificationType)
+                                <div>
+                                    <b>@n.NotificationType</b>
+                                    <p>@n.Message</p>
+
+                                    <div class="t">@Fmt.RelativeDay(n.CreatedAt)</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="nrow"><div><p>No notifications yet.</p></div></div>
+                    }
+                </div>
+            </div>
+            <div class="me" data-gm-pop="userMenu">
+                @if (!string.IsNullOrEmpty(me.ProfilePhotoURL))
+                {
+                    <img src="@Url.Content(Img.Url(me.ProfilePhotoURL)!)" alt="@me.FullName">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new GlowMe.Views.Shared.AvatarModel { Name = me.FullName, Size = 40 })
+                }
+                <div><b>@me.FullName</b><span>Customer · @me.City</span></div>
+                <div class="gm-menu" id="userMenu" hidden>
+                    <a href="@Url.Action("Edit", "CustomerProfile")"><i class="bi bi-person"></i> My profile</a>
+                    <a href="@Url.Action("Index", "Favourite")"><i class="bi bi-heart"></i> Favourites</a>
+                    <a href="@Url.Action("Edit", "CustomerProfile")"><i class="bi bi-gear"></i> Settings</a>
+                    <hr>
+                    <form method="POST" action="@Url.Action("Logout", "Auth")">
+                        @Html.AntiForgeryToken()
+                        <button type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </header>
+
+    <div class="md-backdrop"></div>
+
+    <div class="page">
+        @RenderBody()
+    </div>
+</div>
+</body>
+</html>

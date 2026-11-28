@@ -1,0 +1,312 @@
+@using System.Globalization
+@using GlowMe.Data
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@inject AppDbContext Db
+@model GlowMe.Controllers.Provider.ProviderRequestShowViewModel
+@{
+    Layout = "_ProviderLayout";
+
+    var booking = Model.Booking;
+    var cust = booking.Customer!;
+
+    ViewData["title"] = booking.Ref();
+    ViewData["active"] = "Requests";
+
+    var curl = Img.Url(cust.ProfilePhotoURL);
+    var start = Fmt.Time(booking.StartTime);
+    var end = Fmt.Time(booking.EndTime);
+    var commission = Math.Round(booking.TotalAmount * 0.10m, 2);
+    var net = Math.Round(booking.TotalAmount - commission, 2);
+    var deposit = booking.Payments.FirstOrDefault(p =>
+        (p.PaymentType == "Deposit" || p.PaymentType == "Full payment") && p.PaymentStatus == "Paid");
+    var paidAmt = deposit?.Amount ?? 0m;
+
+    var dist = booking.Provider!.DistanceFrom(
+        cust.Latitude is not null ? (double)cust.Latitude : null,
+        cust.Longitude is not null ? (double)cust.Longitude : null);
+
+    var locLabel = booking.LocationType;
+
+    var customerBookings = Db.Bookings.Count(b => b.CustomerID == cust.CustomerID);
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var limit = GlowMeOptions.RejectSoftLimit;
+    var window = GlowMeOptions.RejectWindowDays;
+
+    var openParam = Context.Request.Query["open"].FirstOrDefault();
+    var conflictFlag = TempData["conflict"] is not null;
+    var rejectErr = Err("reason") is not null || Err("reason_other") is not null;
+}
+
+<div class="crumbs">
+    Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    Requests <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>@booking.Ref()</b>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <h1 class="h-page">@string.Join(" + ", booking.Services.Select(s => s.ServiceName))</h1>
+        <p class="sub">
+            Request @booking.Ref() from @cust.FullName · received
+            @booking.CreatedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture) at @booking.CreatedAt.ToString("HH:mm")
+        </p>
+    </div>
+    <span class="pill-status s-pending"><i class="bi bi-hourglass-split"></i> Pending your answer</span>
+</div>
+
+<div class="cols2">
+    <div>
+        <div class="card">
+            <h3>Appointment details</h3>
+            <div class="rows" style="margin-top:12px">
+                <div class="r">
+                    <span>Services</span>
+                    <b>
+                        @{ var first = true; }
+                        @foreach (var bs in booking.BookingServices)
+                        {
+                            if (!first) { <br /> }
+                            first = false;
+                            @:@bs.Service?.ServiceName (@bs.Service?.DurationMinutes min) · SAR @bs.PriceAtBooking.ToString("N0", CultureInfo.InvariantCulture)
+                        }
+                    </b>
+                </div>
+                <div class="r"><span>Date and time</span><b>@Fmt.LongDate(booking.BookingDate) · @start – @end</b></div>
+                <div class="r"><span>Location</span><b>@locLabel · @booking.LocationAddress</b></div>
+                @if (dist is not null)
+                {
+                    <div class="r"><span>Distance from your studio</span><b>@dist km</b></div>
+                }
+                @if (!string.IsNullOrEmpty(booking.Notes))
+                {
+                    <div class="r"><span>Customer note</span><b>"@booking.Notes"</b></div>
+                }
+            </div>
+        </div>
+        <div class="card" style="margin-top:22px">
+            <div class="sec-t">
+                <h3 style="font-size:18px">About this customer</h3>
+                @if (Model.Returning)
+                {
+                    <span class="chip rose">Returning customer</span>
+                }
+            </div>
+            <div style="display:flex;align-items:center;gap:14px">
+                @if (curl is not null)
+                {
+                    <img src="@Url.Content(curl)" style="width:56px;height:56px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = cust.FullName, Size = 56 })
+                }
+                <div>
+                    <b style="font-size:15px">@cust.FullName</b>
+                    <div style="font-size:12.5px;color:var(--plum-50);margin-top:3px">
+                        Member since @cust.CreatedAt.ToString("MMMM yyyy", CultureInfo.InvariantCulture) · @cust.City
+                    </div>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:26px;text-align:center">
+                    <div>
+                        <div style="font-family:var(--serif);font-size:22px;font-weight:600">@customerBookings</div>
+                        <div style="font-size:11.5px;color:var(--plum-50)">Bookings</div>
+                    </div>
+                    <div>
+                        <div style="font-family:var(--serif);font-size:22px;font-weight:600">@Model.WithYou</div>
+                        <div style="font-size:11.5px;color:var(--plum-50)">With you</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div>
+        <aside class="card">
+            <h3>What you will earn</h3>
+            <div class="money">
+                @foreach (var bs in booking.BookingServices)
+                {
+                    <div class="r"><span>@bs.Service?.ServiceName</span><span>SAR @bs.PriceAtBooking.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                }
+                <div class="r"><span>Booking total</span><span>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r"><span>GlowMe commission (10%)</span><span>− SAR @commission.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                <div class="r big"><span>Your net amount</span><span>SAR @net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            </div>
+            <div class="rows" style="margin-top:14px">
+                <div class="r"><span>Deposit already paid</span><b style="color:var(--ok)">SAR @paidAmt.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+                <div class="r"><span>Customer pays you after</span><b>SAR @booking.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</b></div>
+                <div class="r"><span>Paid with</span><b>@(deposit?.PaymentMethod ?? "—")</b></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:20px">
+                <button class="btn b-plum" style="flex:1" data-gm-open="acceptDlg"><i class="bi bi-check-lg"></i> Accept request</button>
+                <button class="btn b-danger" style="flex:1" data-gm-open="rejectDlg"><i class="bi bi-x-lg"></i> Reject</button>
+                <a class="btn b-line" href="#" data-gm-chat-open="@cust.CustomerID"><i class="bi bi-chat-dots"></i></a>
+            </div>
+        </aside>
+        <aside class="card" style="margin-top:22px">
+            <h3 style="font-size:18px">Your day on @booking.BookingDate.ToString("d MMMM", CultureInfo.InvariantCulture)</h3>
+            <div class="tl-row">
+                <div class="tl-time">@start<small>requested</small></div>
+                <div class="tl-bar"></div>
+                <div>
+                    <b>This request · @((int)(booking.EndTime - booking.StartTime).TotalMinutes) min</b>
+                    <span>@string.Join(" + ", booking.Services.Select(s => s.ServiceName))</span>
+                </div>
+            </div>
+            @foreach (var d in Model.DayRows)
+            {
+                <div class="tl-row">
+                    <div class="tl-time">@Fmt.Time(d.StartTime)<small>@((int)(d.EndTime - d.StartTime).TotalMinutes) min</small></div>
+                    <div class="tl-bar ok"></div>
+                    <div>
+                        <b>@string.Join(" + ", d.Services.Select(s => s.ServiceName))</b>
+                        <span>Accepted · @(d.LocationType == "Provider studio" ? "your studio" : "customer home")</span>
+                    </div>
+                </div>
+            }
+        </aside>
+    </div>
+</div>
+
+<div class="scrim gm-dialog" id="acceptDlg" hidden>
+    <div class="dlg">
+        @if (Model.Conflict is not null)
+        {
+            <h3>This time is already taken <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+            <div class="banner e">
+                <i class="bi bi-exclamation-octagon-fill"></i>
+                <div>
+                    <b>@booking.BookingDate.ToString("dddd d MMMM", CultureInfo.InvariantCulture), @start – @end overlaps booking @Model.Conflict.Ref()</b>
+                    You already accepted @string.Join(" + ", Model.Conflict.Services.Select(s => s.ServiceName))
+                    from @Fmt.Time(Model.Conflict.StartTime) to @Fmt.Time(Model.Conflict.EndTime).
+                </div>
+            </div>
+            @if (Model.Suggestions.Count > 0)
+            {
+                <p style="font-size:14px;color:var(--plum-70);margin-top:14px">
+                    You can offer @cust.FirstName() another time instead of rejecting.
+                </p>
+                <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+                    @foreach (var sug in Model.Suggestions)
+                    {
+                        <span class="chip rose">@Fmt.RelativeDay(sug.Date) @Fmt.LongDate(sug.Date) · @sug.Time</span>
+                    }
+                </div>
+            }
+            <div style="display:flex;gap:12px;margin-top:24px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Close</button>
+                <form method="POST" action="@Url.Action("OfferTime", "ProviderRequest", new { booking = booking.BookingID })" style="flex:1">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn b-plum" style="width:100%"><i class="bi bi-calendar2-event"></i> Offer another time</button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <form method="POST" action="@Url.Action("Accept", "ProviderRequest", new { booking = booking.BookingID })">
+                @Html.AntiForgeryToken()
+                <h3>Accept this booking? <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+                <p style="font-size:14px;color:var(--plum-70);margin-top:10px">
+                    @cust.FirstName() is notified immediately and the slot is blocked in your calendar.
+                </p>
+                <div class="rows" style="margin-top:18px;background:var(--cream);border-radius:var(--r);padding:6px 18px">
+                    <div class="r"><span>@Fmt.LongDate(booking.BookingDate)</span><b>@start – @end</b></div>
+                    <div class="r"><span>Where</span><b>@locLabel</b></div>
+                    <div class="r"><span>Your net amount</span><b>SAR @net.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+                </div>
+                <div class="banner g">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <div>
+                        <b>No conflict with your schedule</b>
+                        @if (Model.NoConflictNext is not null)
+                        {
+                            @:Your next booking that day starts at @Fmt.Time(Model.NoConflictNext.StartTime).
+                        }
+                        else
+                        {
+                            @:Nothing else is booked that day.
+                        }
+                    </div>
+                </div>
+                <div style="display:flex;gap:12px;margin-top:24px">
+                    <button type="button" class="btn b-line" style="flex:1" data-gm-close>Not now</button>
+                    <button type="submit" class="btn b-plum" style="flex:1"><i class="bi bi-check-lg"></i> Yes, accept booking</button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="scrim gm-dialog" id="rejectDlg" hidden>
+    <div class="dlg">
+        <form method="POST" action="@Url.Action("Reject", "ProviderRequest", new { booking = booking.BookingID })">
+            @Html.AntiForgeryToken()
+            <h3>Reject this request? <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+            <p style="font-size:14px;color:var(--plum-70);margin-top:10px">
+                @cust.FirstName() will be notified and her deposit of SAR @paidAmt.ToString("N2", CultureInfo.InvariantCulture) is refunded automatically.
+            </p>
+            @if (Err("reason") is not null)
+            {
+                <div class="banner e">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div><b>Choose a reason first</b>The reason is stored with the booking and helps us keep the platform fair for both sides.</div>
+                </div>
+            }
+            @if (Model.RecentRejections >= limit)
+            {
+                <div class="banner e" style="text-align:left">
+                    <i class="bi bi-exclamation-octagon-fill"></i>
+                    <div>
+                        <b>You have rejected @Model.RecentRejections requests in the last @window days</b>
+                        Rejecting often pushes your profile down in search results, and GlowMe may pause your account if it continues.
+                        Offering another time counts as accepting.
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="banner n" style="text-align:left">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>
+                        <b>This is recorded on your profile</b>
+                        Your acceptance rate is shown to customers. More than @limit rejections in @window days lowers your place in search results.
+                    </div>
+                </div>
+            }
+            <div style="margin-top:18px">
+                <label style="display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--plum-50);margin-bottom:10px">
+                    Reason for rejecting
+                </label>
+                @foreach (var r in GlowMeOptions.RejectReasons)
+                {
+                    <label class="rsn @(Model.Form.reason == r ? "sel" : "") @(Err("reason") is not null ? "err" : "")">
+                        <input class="gm-input" type="radio" name="reason" value="@r" required checked="@(Model.Form.reason == r)">
+                        <span class="radio @(Model.Form.reason == r ? "on" : "")"></span> @r
+                    </label>
+                }
+                <textarea class="ta @(Err("reason_other") is not null ? "err" : "")" name="reason_other" maxlength="300"
+                          style="margin-top:12px" placeholder="Add a short message for the customer (optional)">@Model.Form.reason_other</textarea>
+                @if (Err("reason_other") is string otherErr)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@otherErr</span></div>
+                }
+            </div>
+            <div style="display:flex;gap:12px;margin-top:24px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Keep the request</button>
+                <button type="submit" class="btn b-danger-solid" style="flex:1">
+                    Reject and refund SAR @paidAmt.ToString("N2", CultureInfo.InvariantCulture)
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+  (function () {
+    var open = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(openParam));
+    var conflict = @Html.Raw(conflictFlag ? "true" : "false");
+    var rejectErr = @Html.Raw(rejectErr ? "true" : "false");
+    if (conflict || open === 'accept') document.getElementById('acceptDlg').hidden = false;
+    if (rejectErr || open === 'reject') document.getElementById('rejectDlg').hidden = false;
+  })();
+</script>

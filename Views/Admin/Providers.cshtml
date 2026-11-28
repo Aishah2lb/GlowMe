@@ -1,0 +1,128 @@
+@using System.Globalization
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminProvidersViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Providers";
+    ViewData["active"] = "Providers";
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Providers</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div class="gm-page-head">
+    <div><h1 class="h-page">Providers</h1><p class="sub">@Model.Providers.Total accounts</p></div>
+</div>
+
+<details class="gm-filters" open="@(Model.ActiveFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filters</span>
+        @if (Model.ActiveFilters > 0)
+        {
+            <span class="count">@Model.ActiveFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "AdminProvider")">
+            <div class="row">
+                <div class="field">
+                    <label for="f_q">Search</label>
+                    <div class="input"><i class="bi bi-search"></i><input id="f_q" type="text" name="q" value="@Model.Q" placeholder="Search business, name or email"></div>
+                </div>
+                <div class="field">
+                    <label for="f_status">Account status</label>
+                    <div class="input">
+                        <i class="bi bi-flag"></i>
+                        <select id="f_status" name="status">
+                            <option value="">All statuses</option>
+                            @foreach (var st in new[] { "Active", "Pending", "Suspended" })
+                            {
+                                <option value="@st" selected="@(Model.Status == st)">@st</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "AdminProvider")"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</details>
+
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Provider</th><th>Owner</th><th>City</th><th class="num">Rating</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @if (Model.Providers.Count > 0)
+                {
+                    foreach (var p in Model.Providers.Items)
+                    {
+                        <tr>
+                            <td style="display:flex;align-items:center;gap:10px">
+                                @await Html.PartialAsync("_Avatar", new AvatarModel { Name = p.FullName, Size = 36, Url = p.ProfilePhotoURL })
+                                <b>@p.BusinessName</b>
+                            </td>
+                            <td>@p.FullName<div style="font-size:12px;color:var(--plum-50)">@p.Email</div></td>
+                            <td>@p.City</td>
+                            <td class="num">@((p.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</td>
+                            <td>
+                                <span class="chip @(p.AccountStatus == "Active" ? "ok" : p.AccountStatus == "Suspended" ? "warn" : "")">@p.AccountStatus</span>
+                            </td>
+                            <td style="text-align:right">
+                                <button class="btn @(p.AccountStatus == "Suspended" ? "b-plum" : "b-line") sm" data-gm-open="prov@(p.ProviderID)">
+                                    @(p.AccountStatus == "Suspended" ? "Reactivate" : "Suspend")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="6" style="color:var(--plum-50)">No providers match your search.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="gm-pager">
+        @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Providers, Context.Request))
+    </div>
+</div>
+
+@foreach (var p in Model.Providers.Items)
+{
+    <div class="scrim gm-dialog" id="prov@(p.ProviderID)" hidden>
+        <div class="dlg">
+            <form method="POST" action="@Url.Action("Toggle", "AdminProvider", new { provider = p.ProviderID })">
+                @Html.AntiForgeryToken()
+                <h3>
+                    @(p.AccountStatus == "Suspended" ? "Reactivate" : "Suspend") @p.BusinessName?
+                    <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button>
+                </h3>
+                <p style="font-size:14px;color:var(--plum-70);margin-top:10px">
+                    @if (p.AccountStatus == "Suspended")
+                    {
+                        @:This provider will appear in search and receive requests again.
+                    }
+                    else
+                    {
+                        @:This provider will be hidden from search and cannot receive requests. Existing bookings are kept.
+                    }
+                </p>
+                <div style="display:flex;gap:12px;margin-top:22px">
+                    <button type="button" class="btn b-line" style="flex:1" data-gm-close>Cancel</button>
+                    <button type="submit" class="btn @(p.AccountStatus == "Suspended" ? "b-plum" : "b-danger-solid")" style="flex:1">
+                        @(p.AccountStatus == "Suspended" ? "Reactivate" : "Suspend")
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

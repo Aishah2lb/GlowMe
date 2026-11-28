@@ -1,0 +1,75 @@
+@using GlowMe.Support
+@model GlowMe.ViewModels.Auth.ResetPasswordViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Choose a new password";
+    ViewData["sidePhoto"] = "categories/lashes.jpeg";
+
+    var passwordError = ViewData.ModelState["Password"]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var type = ViewData["type"]?.ToString();
+    var id = ViewData["id"];
+    var hash = ViewData["hash"]?.ToString();
+}
+
+@section topbar {
+    <span>Need help? <b><a href="mailto:@GlowMeOptions.SupportEmail">Contact support</a></b></span>
+}
+
+@section side {
+    <div>
+        <h2>Choose a<br>new password.</h2>
+        <p class="lead">Pick a password you have not used before. You will use it the next time you log in to GlowMe.</p>
+        <ul>
+            <li><span class="k"><i class="bi bi-shield-lock"></i></span><div><b>Kept encrypted</b><span>We store your password hashed, never in plain text</span></div></li>
+            <li><span class="k"><i class="bi bi-check2-circle"></i></span><div><b>Strong by design</b><span>8+ characters, a capital letter and a number</span></div></li>
+        </ul>
+    </div>
+}
+
+<div class="form-wrap">
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Password reset</span>
+    <h1>Set a new password</h1>
+    <p class="sub">Hi @Model.FirstName, choose a new password for your GlowMe account.</p>
+    <form method="POST" action="@Url.Action("Update", "PasswordReset", new { type, id, hash, token = Model.Token })">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="FirstName" value="@Model.FirstName">
+        <div class="field">
+            <label for="Password">New password</label>
+            <div class="input @(passwordError is not null ? "err" : "")">
+                <i class="bi bi-lock lead-ic"></i>
+                <input id="Password" name="Password" type="password" required minlength="8" maxlength="32"
+                       autocomplete="new-password" data-gm-meter="pwMeter"
+                       pattern="^(?=.*[A-Z])(?=.*[0-9])(?!.*(.)\1\1).{8,32}$" placeholder="Create a password">
+                @if (passwordError is not null)
+                {
+                    <i class="bi bi-exclamation-circle-fill tail"></i>
+                }
+                else
+                {
+                    <i class="bi bi-eye tail"></i>
+                }
+            </div>
+            <div class="meter" id="pwMeter"><i></i><i></i><i></i></div>
+            @if (passwordError is not null)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@passwordError</span></div>
+            }
+            else
+            {
+                <div class="hint n"><i class="bi bi-info-circle"></i><span>At least 8 characters, one number and one capital letter.</span></div>
+            }
+        </div>
+        <div class="field">
+            <label for="Password_confirmation">Confirm password</label>
+            <div class="input">
+                <i class="bi bi-lock-fill lead-ic"></i>
+                <input id="Password_confirmation" name="Password_confirmation" type="password" required
+                       minlength="8" maxlength="32" autocomplete="new-password" placeholder="Repeat your password">
+            </div>
+        </div>
+        <div class="row-btns"><button type="submit" class="btn b-plum">Change my password <i class="bi bi-arrow-right"></i></button></div>
+    </form>
+    <p class="foot-note">Remembered it? <a href="@Url.Action("Show", "Auth")">Back to log in</a></p>
+</div>

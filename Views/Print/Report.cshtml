@@ -1,0 +1,47 @@
+@using System.Globalization
+@using GlowMe.Support
+@model GlowMe.Controllers.Admin.AdminReportsViewModel
+@{
+    Layout = "_PrintLayout";
+    ViewData["title"] = "GlowMe report";
+    ViewData["docTitle"] = "Platform report";
+    ViewData["docSub"] = "Performance and profit · " + Fmt.LongDate(Model.From) + " – " + Fmt.LongDate(Model.To);
+    ViewData["back"] = Model.Back;
+}
+
+<div class="sec">
+    <h2>Performance</h2>
+    <div class="kv"><span>Total customers</span><b>@Model.Customers</b></div>
+    <div class="kv"><span>Active providers</span><b>@Model.Providers</b></div>
+    <div class="kv"><span>Bookings created in period</span><b>@Model.Bookings</b></div>
+    <div class="kv"><span>Completed bookings in period</span><b>@Model.Completed</b></div>
+    <div class="kv"><span>Average rating (visible reviews)</span><b>@Model.AvgRating.ToString("N1", CultureInfo.InvariantCulture) / 5</b></div>
+</div>
+
+<div class="sec">
+    <h2>Profit</h2>
+    <div class="kv"><span>Commission from completed bookings (10%)</span><b>SAR @Model.Commission.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+    <div class="kv"><span>Subscription income</span><b>SAR @Model.SubIncome.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+</div>
+
+<div class="totals">
+    <div class="kv"><span>Total GlowMe profit for the period</span><b>SAR @Model.TotalProfit.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+</div>
+
+<div class="sec">
+    <h2>Top providers by completed bookings</h2>
+    <table>
+        <thead><tr><th>Provider</th><th>City</th><th class="num">Rating</th><th class="num">Completed</th></tr></thead>
+        <tbody>
+            @foreach (var row in Model.ProviderRows)
+            {
+                <tr>
+                    <td>@row.Provider.BusinessName</td>
+                    <td>@row.Provider.City</td>
+                    <td class="num">@((row.Provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</td>
+                    <td class="num">@row.CompletedCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

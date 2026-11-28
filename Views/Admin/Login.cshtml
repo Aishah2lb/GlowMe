@@ -1,0 +1,76 @@
+@model GlowMe.ViewModels.Auth.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Admin log in";
+    ViewData["sidePhoto"] = "hero.jpeg";
+
+    var errType = ViewData["authErrorType"]?.ToString();
+    var errExtra = ViewData["authErrorExtra"];
+    var lockedSeconds = errType == "locked" && errExtra is not null ? Convert.ToInt32(errExtra) : 0;
+}
+
+@section topbar {
+    <span>GlowMe <b>Admin</b></span>
+}
+
+@section side {
+    <div>
+        <h2>GlowMe<br>administration.</h2>
+        <p class="lead">Manage accounts, categories, reviews, plans and reports for the whole platform.</p>
+        <ul>
+            <li><span class="k"><i class="bi bi-people"></i></span><div><b>Accounts</b><span>Customers and providers</span></div></li>
+            <li><span class="k"><i class="bi bi-shield-check"></i></span><div><b>Moderation</b><span>Reviews and categories</span></div></li>
+            <li><span class="k"><i class="bi bi-graph-up-arrow"></i></span><div><b>Reports</b><span>Performance and profit</span></div></li>
+        </ul>
+    </div>
+}
+
+<div class="form-wrap">
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") GlowMe team</span>
+    <h1>Admin log in</h1>
+    <p class="sub">Enter your administrator email and password.</p>
+    @if (errType == "wrong")
+    {
+        <div class="banner e">
+            <i class="bi bi-x-octagon-fill"></i>
+            <div><b>We could not sign you in</b>That email and password do not match an administrator account.</div>
+        </div>
+    }
+    else if (errType == "locked")
+    {
+        <div class="banner e" data-gm-countdown-scope>
+            <i class="bi bi-shield-lock-fill"></i>
+            <div>
+                <b>This account is temporarily locked</b>
+                For your security we paused sign-in after repeated failed attempts. You can try again in
+                <b data-gm-countdown="@lockedSeconds" data-gm-done="reload">@($"{lockedSeconds / 60:00}:{lockedSeconds % 60:00}")</b>.
+            </div>
+        </div>
+    }
+    <form method="POST" action="@Url.Action("Login", "AdminAuth")">
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="Email">Email address</label>
+            <div class="input @(errType == "wrong" ? "err" : "")">
+                <i class="bi bi-envelope lead-ic"></i>
+                <input id="Email" name="Email" type="email" required maxlength="150" placeholder="name@@glowme.sa" value="@Model.Email">
+            </div>
+        </div>
+        <div class="field">
+            <label for="Password">Password</label>
+            <div class="input @(errType == "wrong" ? "err" : "")">
+                <i class="bi bi-lock lead-ic"></i>
+                <input id="Password" name="Password" type="password" required placeholder="Enter your password">
+            </div>
+            @if (errType == "wrong")
+            {
+                <div class="hint e">
+                    <i class="bi bi-exclamation-circle"></i>
+                    <span>Email or password is incorrect. Repeated failed attempts pause sign-in for a while.</span>
+                </div>
+            }
+        </div>
+        <div class="row-btns"><button type="submit" class="btn b-plum">Log in <i class="bi bi-arrow-right"></i></button></div>
+    </form>
+    <p class="foot-note"><a href="@Url.Action("Show", "Auth")">Customer or provider login</a></p>
+</div>

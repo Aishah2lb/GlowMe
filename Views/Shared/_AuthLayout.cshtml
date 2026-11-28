@@ -1,0 +1,48 @@
+@{
+    Layout = null;
+    ViewData["shellCss"] = "gm-auth.css";
+    ViewData["title"] ??= "Log in";
+
+    var sidePhoto = ViewData["sidePhoto"]?.ToString() ?? "hero.jpeg";
+    var centered = ViewData["centered"] as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    @await Html.PartialAsync("_Head")
+</head>
+<body class="gm-auth">
+@if (centered)
+{
+    <div class="frame gm-center">
+        <main class="main">
+            <div class="topbar">
+                <span><a href="~/"><i class="bi bi-arrow-left"></i> Back to home</a></span>
+
+                @await RenderSectionAsync("topbar", required: false)
+            </div>
+            <a class="gm-auth-logo" href="~/"><img src="~/img/logo_plum.png" alt="GlowMe"></a>
+            @RenderBody()
+        </main>
+    </div>
+}
+else
+{
+    <div class="frame">
+        <aside class="side">
+            <div class="photo"><img src="~/img/@sidePhoto" alt=""></div><div class="veil"></div>
+            <img class="brand-light" src="~/img/logo_light.png" alt="GlowMe">
+
+            @await RenderSectionAsync("side", required: false)
+        </aside>
+        <main class="main">
+            <div class="topbar">
+                <span><a href="~/"><i class="bi bi-arrow-left"></i> Back to home</a></span>
+                @await RenderSectionAsync("topbar", required: false)
+            </div>
+            @RenderBody()
+        </main>
+    </div>
+}
+</body>
+</html>

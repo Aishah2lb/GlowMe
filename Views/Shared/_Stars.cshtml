@@ -1,0 +1,22 @@
+@model GlowMe.Views.Shared.StarsModel
+@{ var r = Model.Rating; }
+@for (var i = 1; i <= 5; i++)
+{
+    @if (r >= i)
+    {
+        <i class="bi bi-star-fill"></i>
+    }
+    else if (r >= i - 0.5m)
+    {
+        <i class="bi bi-star-half"></i>
+    }
+    else
+    {
+        <i class="bi bi-star"></i>
+    }
+}
+
+@if (Model.Label is not null)
+{
+    <em>@Model.Label</em>
+}

@@ -1,0 +1,114 @@
+@using System.Globalization
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminBookingsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Bookings";
+    ViewData["active"] = "Bookings";
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Bookings</b></div>
+<div class="gm-page-head">
+    <div><h1 class="h-page">Bookings</h1><p class="sub">@Model.Bookings.Total bookings</p></div>
+</div>
+
+<details class="gm-filters" open="@(Model.ActiveFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filters</span>
+        @if (Model.ActiveFilters > 0)
+        {
+            <span class="count">@Model.ActiveFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "AdminBooking")">
+            <div class="row">
+                <div class="field">
+                    <label for="f_q">Customer or provider</label>
+                    <div class="input"><i class="bi bi-search"></i><input id="f_q" type="text" name="q" value="@Model.Q" placeholder="Search by name"></div>
+                </div>
+                <div class="field">
+                    <label for="f_status">Status</label>
+                    <div class="input">
+                        <i class="bi bi-flag"></i>
+                        <select id="f_status" name="status">
+                            <option value="">All statuses</option>
+                            @foreach (var st in new[] { "Pending", "Accepted", "Completed", "Rejected", "Cancelled" })
+                            {
+                                <option value="@st" selected="@(Model.Status == st)">@st</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="f_prov">Provider</label>
+                    <div class="input">
+                        <i class="bi bi-scissors"></i>
+                        <select id="f_prov" name="provider">
+                            <option value="">All providers</option>
+                            @foreach (var p in Model.Providers)
+                            {
+                                <option value="@p.ProviderID" selected="@(Model.ProviderId == p.ProviderID)">@p.BusinessName</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="f_from">Appointment from</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_from" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")"></div>
+                </div>
+                <div class="field">
+                    <label for="f_to">Appointment to</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_to" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")"></div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "AdminBooking")"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</details>
+
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Booking</th><th>Customer</th><th>Provider</th><th>Services</th><th>Date</th><th>Status</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody>
+                @if (Model.Bookings.Count > 0)
+                {
+                    foreach (var b in Model.Bookings.Items)
+                    {
+                        var services = string.Join(" + ", b.Services.Select(s => s.ServiceName));
+                        <tr>
+                            <td><b>@b.Ref()</b></td>
+                            <td>@b.Customer!.FullName</td>
+                            <td>@b.Provider!.BusinessName</td>
+                            <td>@(services.Length > 30 ? services[..30] + "…" : services)</td>
+                            <td>@b.BookingDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                            <td>@await Html.PartialAsync("_Status", new StatusModel { Status = b.BookingStatus, Shell = "provider" })</td>
+                            <td class="num">SAR @b.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td>
+                                <div class="gm-row-actions">
+                                    <a class="btn b-line sm" href="@Url.Action("Show", "AdminBooking", new { booking = b.BookingID })" title="Details"><i class="bi bi-eye"></i></a>
+                                    <a class="btn b-line sm" href="@Url.Action("Invoice", "AdminBooking", new { booking = b.BookingID })" target="_blank" rel="noopener" title="Print invoice"><i class="bi bi-printer"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="8" class="gm-empty-sm">No bookings match your filters.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="gm-pager">
+        @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Bookings, Context.Request))
+    </div>
+</div>

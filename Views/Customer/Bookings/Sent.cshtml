@@ -1,0 +1,78 @@
+@using System.Globalization
+@using GlowMe.Models
+@using GlowMe.Support
+@model Booking
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Request sent";
+    ViewData["active"] = "My bookings";
+
+    var p = Model.Provider!;
+    var deposit = Model.Payments.FirstOrDefault(x => x.PaymentType == "Deposit")
+                  ?? Model.Payments.FirstOrDefault(x => x.PaymentType == "Full payment");
+    var start = Fmt.Time(Model.StartTime);
+    var end = Fmt.Time(Model.EndTime);
+    var dur = (int)(Model.EndTime - Model.StartTime).TotalMinutes;
+    var isDeposit = Model.PaymentOption == "Deposit";
+
+    var vat = Money.Vat(Model.TotalAmount);
+}
+
+<div style="text-align:center;padding-top:14px">
+    <div class="seal"><i class="bi bi-check-lg"></i></div>
+    <h1 class="h-page" style="font-size:38px">Your request is with @p.FirstName()</h1>
+
+    <p class="sub" style="max-width:560px;margin:10px auto 0">
+        We sent her the details and took your @(isDeposit ? "deposit" : "payment").
+        She usually replies quickly — you will get a notification as soon as she accepts.
+    </p>
+</div>
+<div class="ticket" style="margin-top:30px">
+    <div class="ref">
+        <div>
+            <div style="font-size:12px;color:var(--plum-50);letter-spacing:.1em;text-transform:uppercase;font-weight:800">Booking reference</div>
+            <b>@Model.Ref()</b>
+        </div>
+        <span class="pill-status s-pending"><i class="bi bi-hourglass-split"></i> Pending</span>
+    </div>
+    <div class="tl">
+        <div class="st on"><div class="d"><i class="bi bi-check-lg"></i></div>Requested</div><div class="ln"></div>
+        <div class="st"><div class="d">2</div>Accepted</div><div class="ln"></div>
+        <div class="st"><div class="d">3</div>Completed</div>
+    </div>
+    <div class="line" style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0;border-top:1px solid var(--line-2);margin-top:14px">
+        <span style="color:var(--plum-70)">Provider</span><b>@p.BusinessName · @p.City</b>
+    </div>
+    <div class="line" style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Services</span>
+        <b>@string.Join(" + ", Model.Services.Select(s => s.ServiceName)) · @dur min</b>
+    </div>
+    <div class="line" style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Date and time</span><b>@Fmt.LongDate(Model.BookingDate) · @start – @end</b>
+    </div>
+    <div class="line" style="display:flex;justify-content:space-between;font-size:14px;padding:10px 0">
+        <span style="color:var(--plum-70)">Location</span><b>@Model.LocationType · @Model.LocationAddress</b>
+    </div>
+    <div class="money">
+        <div class="r"><span>Services total (excl. VAT)</span><span>SAR @vat.Net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        <div class="r"><span>VAT @Money.RatePercent()</span><span>SAR @vat.Vat.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        <div class="r">
+            <span>@(isDeposit ? "Deposit paid today" : "Paid in full") · @deposit?.PaymentMethod</span>
+            <span>SAR @((deposit?.Amount ?? 0).ToString("N2", CultureInfo.InvariantCulture))</span>
+        </div>
+        <div class="r big">
+            <span>@(isDeposit ? "Remaining after the service" : "Nothing left to pay")</span>
+            <span>SAR @Model.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</span>
+        </div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:22px">
+        <a class="btn b-plum" style="flex:1" href="@Url.Action("Show", "CustomerBooking", new { booking = Model.BookingID })">View my booking</a>
+        <a class="btn b-line" style="flex:1" href="#" data-gm-chat-open="@p.ProviderID"><i class="bi bi-chat-dots"></i> Message @p.FirstName()</a>
+
+        <a class="btn b-line" href="@Url.Action("Receipt", "CustomerBooking", new { booking = Model.BookingID })"
+           target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print invoice</a>
+    </div>
+</div>
+<p style="text-align:center;font-size:13px;color:var(--plum-50);margin-top:20px">
+    A confirmation was sent to @Model.Customer!.Email
+</p>

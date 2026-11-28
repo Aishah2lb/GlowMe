@@ -1,0 +1,63 @@
+@using GlowMe.Support
+@model GlowMe.Controllers.Auth.ResetSentViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Reset link sent";
+    ViewData["sidePhoto"] = "categories/lashes.jpeg";
+}
+
+@section topbar {
+    <span>Need help? <b><a href="mailto:@GlowMeOptions.SupportEmail">Contact support</a></b></span>
+}
+
+@section side {
+    <div>
+        <h2>Forgot your<br>password?</h2>
+        <p class="lead">It happens. Enter the email you used to register and we will send you a secure link to set a new password.</p>
+        <ul>
+            <li><span class="k"><i class="bi bi-envelope"></i></span><div><b>Check your inbox</b><span>The link arrives within a minute</span></div></li>
+            <li><span class="k"><i class="bi bi-clock-history"></i></span><div><b>Valid for 60 minutes</b><span>After that, just ask for a new one</span></div></li>
+            <li><span class="k"><i class="bi bi-shield-check"></i></span><div><b>Only you can use it</b><span>The link can be opened a single time</span></div></li>
+        </ul>
+    </div>
+}
+
+<div class="form-wrap done">
+    <div class="seal"><i class="bi bi-send-check"></i></div>
+    <h1>Reset link sent</h1>
+    <p class="sub">We sent a link to <b>@Model.Email</b>. Open it within 60 minutes to choose a new password.</p>
+    <div class="mailbox">
+        <span class="ic"><i class="bi bi-shield-lock"></i></span>
+        <div><b>GlowMe · Reset your password</b><span>Received just now · valid until @Model.Expires</span></div>
+        <button type="button" class="btn b-plum sm" style="margin-left:auto;width:auto" data-gm-open="emailSim">Open</button>
+    </div>
+    <div class="row-btns">
+        <form method="POST" action="@Url.Action("Email", "PasswordReset")" style="flex:1">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Email" value="@Model.Email">
+            <button type="submit" class="btn b-line">Send again</button>
+        </form>
+        <a class="btn b-plum" href="@Url.Action("Show", "Auth")" style="flex:1">Back to log in</a>
+    </div>
+</div>
+
+<div class="scrim gm-dialog" id="emailSim" hidden>
+    <div style="max-width:520px;margin:auto;background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-l);overflow:hidden">
+        <div style="background:var(--plum);color:#fff;padding:22px 26px;display:flex;align-items:center;justify-content:space-between">
+            <img src="~/img/logo_light.png" alt="GlowMe" style="height:26px">
+            <button type="button" class="x" data-gm-close style="color:#fff;font-size:20px"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div style="padding:30px 32px">
+            <span style="font-size:12px;color:var(--plum-50)">from no-reply@@glowme.sa · to @Model.Email</span>
+            <h2 style="font-size:24px;margin-top:10px">Reset your password</h2>
+            <p style="color:var(--plum-70);font-size:14.5px;line-height:1.7;margin-top:12px">
+                We received a request to reset your GlowMe password. Click below to choose a new one.
+                This link is valid for 60 minutes and can be used once. If you did not ask for this, you can ignore this email.
+            </p>
+            <a class="btn b-plum" href="@Model.Link" style="margin-top:22px">Choose a new password <i class="bi bi-arrow-right"></i></a>
+            <p style="font-size:12px;color:var(--plum-50);margin-top:18px;word-break:break-all">
+                If the button does not work, copy this link:<br>@Model.Link
+            </p>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,98 @@
+@using System.Globalization
+@using GlowMe.Views.Provider
+@model GlowMe.Controllers.Provider.ProviderServicesViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Services";
+    ViewData["active"] = "Services";
+
+    var anyError = ViewData.ModelState.Any(e => e.Value!.Errors.Count > 0);
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Services</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+        <h1 class="h-page">Your services</h1>
+        <p class="sub">@Model.Services.Count(s => s.IsActive) active · @Model.Services.Count(s => !s.IsActive) hidden</p>
+    </div>
+    <button class="btn b-plum" data-gm-open="addSvc"><i class="bi bi-plus-lg"></i> Add a service</button>
+</div>
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Service</th><th>Category</th><th class="num">Price</th><th class="num">Duration</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @if (Model.Services.Count > 0)
+                {
+                    foreach (var s in Model.Services)
+                    {
+                        <tr>
+                            <td>
+                                <b>@s.ServiceName</b>
+                                @if (!string.IsNullOrEmpty(s.Description))
+                                {
+                                    <div style="font-size:12px;color:var(--plum-50)">@(s.Description.Length > 50 ? s.Description[..50] + "…" : s.Description)</div>
+                                }
+                            </td>
+                            <td>@s.Category?.CategoryName</td>
+                            <td class="num">SAR @s.Price.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="num">@s.DurationMinutes min</td>
+                            <td>
+                                @if (s.IsActive)
+                                {
+                                    <span class="chip ok">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="chip">Hidden</span>
+                                }
+                            </td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <button class="btn b-line sm" data-gm-open="svc@(s.ServiceID)">Edit</button>
+                                <form method="POST" action="@Url.Action("Toggle", "ProviderService", new { service = s.ServiceID })"
+                                      data-gm-confirm="Customers will no longer see this service (or will see it again)."
+                                      data-gm-confirm-title="Change this service?" data-gm-confirm-ok="Yes, change it"
+                                      data-gm-confirm-tone="safe" style="display:inline">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn @(s.IsActive ? "b-line" : "b-plum") sm">@(s.IsActive ? "Deactivate" : "Activate")</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="6" style="color:var(--plum-50)">No services yet. Add your first service.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@await Html.PartialAsync("_Form", new ServiceFormModel
+{
+    Id = "addSvc",
+    Title = "Add a service",
+    Action = Url.Action("Store", "ProviderService")!,
+    Service = null,
+    Categories = Model.Categories,
+})
+@foreach (var s in Model.Services)
+{
+    @await Html.PartialAsync("_Form", new ServiceFormModel
+    {
+        Id = "svc" + s.ServiceID,
+        Title = "Edit service",
+        Action = Url.Action("Update", "ProviderService", new { service = s.ServiceID })!,
+        Service = s,
+        Categories = Model.Categories,
+    })
+}
+@if (anyError)
+{
+    <script>document.getElementById('addSvc').hidden=false;</script>
+}

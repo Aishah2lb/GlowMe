@@ -1,0 +1,103 @@
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.CustomerMessagesViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Messages";
+    ViewData["active"] = "Messages";
+}
+
+<div class="crumbs">Home <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Messages</b></div>
+<h1 class="h-page">Messages</h1>
+<div class="cols-book" style="grid-template-columns:320px 1fr;margin-top:20px">
+    <div class="card" style="padding:10px">
+        @if (Model.Threads.Count > 0)
+        {
+            foreach (var t in Model.Threads)
+            {
+                var url = Img.Url(t.Provider.ProfilePhotoURL);
+                <a href="#" data-gm-chat-open="@t.Provider.ProviderID"
+                   style="display:flex;gap:11px;align-items:center;padding:12px;border-radius:14px;@(Model.Active is not null && Model.Active.ProviderID == t.Provider.ProviderID ? "background:var(--rose-12)" : "")">
+                    @if (url is not null)
+                    {
+                        <img src="@Url.Content(url)" style="width:42px;height:42px;border-radius:50%" alt="">
+                    }
+                    else
+                    {
+                        @await Html.PartialAsync("_Avatar", new AvatarModel { Name = t.Provider.FullName, Size = 42 })
+                    }
+                    <div style="flex:1;min-width:0">
+                        <b style="font-size:14px;display:block">@t.Provider.BusinessName</b>
+                        <span style="font-size:12.5px;color:var(--plum-50);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@t.LastMessage?.MessageText</span>
+                    </div>
+                    @if (t.Unread > 0)
+                    {
+                        <span class="dot" style="position:static"></span>
+                    }
+                </a>
+            }
+        }
+        else
+        {
+            <p style="padding:16px;color:var(--plum-50);font-size:14px">No conversations yet. Message a provider from their profile.</p>
+        }
+    </div>
+    <div class="card" style="display:flex;flex-direction:column">
+        @if (Model.Active is not null)
+        {
+            var aurl = Img.Url(Model.Active.ProfilePhotoURL);
+            <div style="display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line-2);padding-bottom:14px">
+                @if (aurl is not null)
+                {
+                    <img src="@Url.Content(aurl)" style="width:44px;height:44px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = Model.Active.FullName, Size = 44 })
+                }
+                <div>
+                    <b style="font-size:15px">@Model.Active.BusinessName</b>
+                    <div style="font-size:12.5px;color:var(--plum-50)">@Model.Active.FullName · @Model.Active.City</div>
+                </div>
+                <a class="btn b-line sm" style="margin-left:auto"
+                   href="@Url.Action("Show", "ProviderProfile", new { provider = Model.Active.ProviderID })">View profile</a>
+            </div>
+            <div style="flex:1;padding:18px 4px;display:flex;flex-direction:column;gap:10px;min-height:320px">
+                @if (Model.Messages.Count > 0)
+                {
+                    foreach (var msg in Model.Messages)
+                    {
+                        <div style="display:flex;@(msg.SenderType == "Customer" ? "justify-content:flex-end" : "")">
+                            <span class="chip @(msg.SenderType == "Customer" ? "rose" : "")"
+                                  style="max-width:70%;white-space:normal;text-align:left;line-height:1.5;padding:10px 14px">
+                                @msg.MessageText<br>
+                                <small style="opacity:.7;font-size:10.5px">@msg.SentAt.ToString("d MMM · HH:mm")</small>
+                            </span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p style="color:var(--plum-50);font-size:14px;text-align:center;margin:auto">Say hello to @Model.Active.FirstName().</p>
+                }
+            </div>
+            <form method="POST" action="@Url.Action("Send", "CustomerMessage", new { provider = Model.Active.ProviderID })"
+                  style="display:flex;gap:10px;border-top:1px solid var(--line-2);padding-top:14px">
+                @Html.AntiForgeryToken()
+                <div class="input" style="flex:1">
+                    <i class="bi bi-chat-left-text"></i>
+                    <input name="MessageText" type="text" maxlength="1000" placeholder="Write a message" required>
+                </div>
+                <button type="submit" class="btn b-plum"><i class="bi bi-send"></i></button>
+            </form>
+        }
+        else
+        {
+            <div class="empty" style="margin:auto">
+                <div class="ic"><i class="bi bi-chat-dots"></i></div>
+                <h3>No conversation selected</h3>
+                <p>Pick a conversation or message a provider from their profile.</p>
+            </div>
+        }
+    </div>
+</div>

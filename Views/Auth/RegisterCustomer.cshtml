@@ -1,0 +1,152 @@
+@using GlowMe.Support
+@model GlowMe.ViewModels.Auth.CustomerRegisterViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Create account · Customer";
+    ViewData["centered"] = true;
+
+    var fieldErrs = ViewData.ModelState.Where(e => e.Value!.Errors.Count > 0)
+        .Select(e => e.Key.Split('.')[0]).Distinct().Count();
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var termsErr = Err("Terms") is not null;
+}
+
+@section topbar {
+    <span>Already have an account? <b><a href="@Url.Action("Show", "Auth")">Log in</a></b></span>
+}
+
+<div class="form-wrap">
+    <div style="margin-bottom:26px">
+        <div class="steps">
+            <div class="s on"><span class="n">1</span>Account type</div><span class="bar"></span>
+            <div class="s on"><span class="n">2</span>Your details</div><span class="bar"></span>
+            <div class="s"><span class="n">3</span>Verify</div>
+        </div>
+    </div>
+    <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Step 2 of 3 · Customer</span>
+    <h1>Your details</h1>
+    @if (fieldErrs > 0)
+    {
+        <div class="banner e">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div><b>@fieldErrs @(fieldErrs == 1 ? "field" : "fields") need your attention</b>Fix the highlighted fields below and try again.</div>
+        </div>
+    }
+    <form method="POST" action="@Url.Action("StoreCustomer", "Register")">
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="FullName">Full name</label>
+            <div class="input @(Err("FullName") is not null ? "err" : "")">
+                <i class="bi bi-person lead-ic"></i>
+                <input id="FullName" name="FullName" type="text" required maxlength="100" pattern=".+\s+.+"
+                       placeholder="Sara Alqahtani" value="@Model.FullName">
+                @if (Err("FullName") is not null)
+                {
+                    <i class="bi bi-exclamation-circle-fill tail"></i>
+                }
+            </div>
+            @if (Err("FullName") is string e1)
+            {
+                <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div>
+            }
+        </div>
+        <div class="two">
+            <div class="field">
+                <label for="Email">Email address</label>
+                <div class="input @(Err("Email") is not null ? "err" : "")">
+                    <i class="bi bi-envelope lead-ic"></i>
+                    <input id="Email" name="Email" type="email" required maxlength="150" autocomplete="email"
+                           placeholder="name@@example.com" value="@Model.Email">
+                    @if (Err("Email") is not null)
+                    {
+                        <i class="bi bi-exclamation-circle-fill tail"></i>
+                    }
+                </div>
+                @if (Err("Email") is string e2)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div>
+                }
+            </div>
+            <div class="field">
+                <label for="PhoneNumber">Mobile number</label>
+                <div class="input @(Err("PhoneNumber") is not null ? "err" : "")">
+                    <i class="bi bi-phone lead-ic"></i>
+                    <input id="PhoneNumber" name="PhoneNumber" type="tel" inputmode="numeric" maxlength="12" data-gm-phone
+                           required pattern="^05[03-9][0-9] ?[0-9]{3} ?[0-9]{4}$" placeholder="05X XXX XXXX" value="@Model.PhoneNumber">
+                    @if (Err("PhoneNumber") is not null)
+                    {
+                        <i class="bi bi-exclamation-circle-fill tail"></i>
+                    }
+                </div>
+                @if (Err("PhoneNumber") is string e3)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div>
+                }
+            </div>
+        </div>
+        <div class="two">
+            <div>
+                <div class="field">
+                    <label for="City">City</label>
+                    <div class="input @(Err("City") is not null ? "err" : "")">
+                        <i class="bi bi-geo-alt lead-ic"></i>
+                        <select id="City" name="City" required>
+                            <option value="" disabled selected="@string.IsNullOrEmpty(Model.City)">Select your city</option>
+                            @foreach (var c in GlowMeOptions.Cities)
+                            {
+                                <option value="@c" selected="@(Model.City == c)">@c</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                    @if (Err("City") is string e4)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div>
+                    }
+                </div>
+            </div>
+            <div>
+                <div class="field">
+                    <label for="Password">Password</label>
+                    <div class="input @(Err("Password") is not null ? "err" : "")">
+                        <i class="bi bi-lock lead-ic"></i>
+                        <input id="Password" name="Password" type="password" required minlength="8" maxlength="32"
+                               autocomplete="new-password" data-gm-meter="pwMeter"
+                               pattern="^(?=.*[A-Z])(?=.*[0-9])(?!.*(.)\1\1).{8,32}$" placeholder="Create a password">
+                        @if (Err("Password") is not null)
+                        {
+                            <i class="bi bi-exclamation-circle-fill tail"></i>
+                        }
+                        else
+                        {
+                            <i class="bi bi-eye tail"></i>
+                        }
+                    </div>
+                    <div class="meter" id="pwMeter"><i></i><i></i><i></i></div>
+                    @if (Err("Password") is string e5)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e5</span></div>
+                    }
+                    else
+                    {
+                        <div class="hint n"><i class="bi bi-info-circle"></i><span>At least 8 characters, one number and one capital letter.</span></div>
+                    }
+                </div>
+            </div>
+        </div>
+        <label class="check">
+            <input class="gm-input" type="checkbox" name="Terms" value="true" required checked="@Model.Terms">
+            <span class="box @(termsErr ? "err" : "")"><i class="bi bi-check-lg"></i></span>
+            <span style="@(termsErr ? "color:var(--danger)" : "")">
+                I accept the <a href="@Url.Action("Terms", "Static")" style="@(termsErr ? "color:var(--danger)" : "")">Terms of Use</a>
+                and the <a href="@Url.Action("Privacy", "Static")" style="@(termsErr ? "color:var(--danger)" : "")">Privacy Policy</a>@(termsErr ? " to continue" : "").
+            </span>
+        </label>
+        <div class="row-btns">
+            <a class="btn b-line sm" href="@Url.Action("Type", "Register")">Back</a>
+            <button type="submit" class="btn b-plum">Create account</button>
+        </div>
+    </form>
+</div>

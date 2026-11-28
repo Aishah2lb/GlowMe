@@ -1,0 +1,141 @@
+@using System.Globalization
+@using GlowMe.Models
+@model GlowMe.Controllers.Provider.ProviderScheduleViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Schedule";
+    ViewData["active"] = "Schedule";
+
+    var byDay = Model.Bookings.GroupBy(b => b.BookingDate.Date).ToDictionary(g => g.Key, g => g.ToList());
+    var openByDay = Model.Open.GroupBy(a => a.AvailableDate.Date).ToDictionary(g => g.Key, g => g.ToList());
+    var blockByDay = Model.Blocks.GroupBy(a => a.AvailableDate.Date).ToDictionary(g => g.Key, g => g.ToList());
+
+    Func<List<Availability>, int, bool> hourIn = (ranges, hour) =>
+        ranges.Any(r => hour >= r.StartTime.Hours && hour < r.EndTime.Hours);
+
+    var anyError = ViewData.ModelState.Any(e => e.Value!.Errors.Count > 0);
+    var firstError = ViewData.ModelState.SelectMany(e => e.Value!.Errors).FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Schedule</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+        <h1 class="h-page">My schedule</h1>
+        <p class="sub">
+            @Model.Start.ToString("d", CultureInfo.InvariantCulture) – @Model.End.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            · @Model.Appts appointments · @((int)Math.Round(Model.HoursBooked)) hours booked
+        </p>
+    </div>
+    <div style="display:flex;gap:10px">
+        <a class="btn b-line" href="@Url.Action("Index", "ProviderSchedule", new { week = Model.Prev })"><i class="bi bi-chevron-left"></i></a>
+        <a class="btn b-line" href="@Url.Action("Index", "ProviderSchedule", new { week = Model.Next })"><i class="bi bi-chevron-right"></i></a>
+
+        <button class="btn b-line" data-gm-open="hoursDlg"><i class="bi bi-calendar2-range"></i> Set my hours</button>
+    </div>
+</div>
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <div class="week">
+            <div class="hd"></div>
+            @foreach (var d in Model.Days)
+            {
+                <div class="hd @(d.Date == DateTime.Today ? "today" : "")">
+                    @d.ToString("ddd", CultureInfo.InvariantCulture)<b>@d.Day</b>
+                </div>
+            }
+            @foreach (var hour in Model.Hours)
+            {
+                <div class="hr">@($"{hour:00}:00")</div>
+                foreach (var d in Model.Days)
+                {
+                    var key = d.Date;
+                    var ev = byDay.TryGetValue(key, out var dayBookings)
+                        ? dayBookings.FirstOrDefault(b => b.StartTime.Hours == hour)
+                        : null;
+                    var isOpen = openByDay.TryGetValue(key, out var opens) && hourIn(opens, hour);
+                    var isBlocked = blockByDay.TryGetValue(key, out var blocks) && hourIn(blocks, hour);
+
+                    if (ev is not null)
+                    {
+                        var cls = ev.BookingStatus == "Completed" ? "c" : ev.BookingStatus == "Pending" ? "b" : "a";
+                        var isNew = ev.BookingStatus == "Accepted" && ev.UpdatedAt >= DateTime.Now.AddDays(-1);
+                        <a class="ev @cls @(isNew ? "new" : "")"
+                           href="@Url.Action("BookingShow", "ProviderRequest", new { booking = ev.BookingID })">
+                            @string.Join(" + ", ev.Services.Select(s => s.ServiceName))
+                            <span>@ev.Customer?.FirstName() · @((int)(ev.EndTime - ev.StartTime).TotalMinutes) min</span>
+                        </a>
+                    }
+                    else if (isBlocked || !isOpen)
+                    {
+                        <div class="cellq blocked"></div>
+                    }
+                    else
+                    {
+                        <div class="cellq"></div>
+                    }
+                }
+            }
+        </div>
+    </div>
+    <div style="display:flex;gap:22px;font-size:12.5px;color:var(--plum-50);margin-top:18px;flex-wrap:wrap">
+        <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--plum);vertical-align:-1px;margin-right:6px"></i> Just accepted</span>
+        <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--rose);vertical-align:-1px;margin-right:6px"></i> Pending</span>
+        <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--ok);vertical-align:-1px;margin-right:6px"></i> Completed</span>
+        <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--sand-25);vertical-align:-1px;margin-right:6px"></i> Blocked / closed</span>
+    </div>
+</div>
+
+<div class="scrim gm-dialog" id="hoursDlg" hidden>
+    <div class="dlg">
+        <form method="POST" action="@Url.Action("Store", "ProviderAvailability")">
+            @Html.AntiForgeryToken()
+            <h3>Set your hours <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+            <p style="font-size:14px;color:var(--plum-70);margin-top:8px">
+                Add an <b>Open</b> working window, or <b>Block</b> a time inside your working hours.
+            </p>
+            @if (firstError is not null)
+            {
+                <div class="banner e"><i class="bi bi-exclamation-triangle-fill"></i><div><b>@firstError</b></div></div>
+            }
+            <div class="field">
+                <label for="AvailableDate">Date</label>
+                <div class="input">
+                    <i class="bi bi-calendar3"></i>
+                    <input id="AvailableDate" name="AvailableDate" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" required>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="field">
+                    <label for="StartTime">From</label>
+                    <div class="input"><i class="bi bi-clock"></i><input id="StartTime" name="StartTime" type="time" required></div>
+                </div>
+                <div class="field">
+                    <label for="EndTime">To</label>
+                    <div class="input"><i class="bi bi-clock"></i><input id="EndTime" name="EndTime" type="time" required></div>
+                </div>
+            </div>
+            <div style="margin-top:6px">
+                <label class="rsn sel">
+                    <input class="gm-input" type="radio" name="SlotStatus" value="Open" checked>
+                    <span class="radio on"></span> Open — working hours
+                </label>
+                <label class="rsn">
+                    <input class="gm-input" type="radio" name="SlotStatus" value="Blocked">
+                    <span class="radio"></span> Blocked — not available
+                </label>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:20px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Cancel</button>
+                <button type="submit" class="btn b-plum" style="flex:1">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+@if (anyError)
+{
+    <script>document.getElementById('hoursDlg').hidden=false;</script>
+}

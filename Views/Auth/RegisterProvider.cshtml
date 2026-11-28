@@ -1,0 +1,231 @@
+@using GlowMe.Models
+@using GlowMe.Support
+@model GlowMe.ViewModels.Auth.ProviderRegisterViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["title"] = "Create account · Provider";
+    ViewData["centered"] = true;
+
+    var categories = ViewData["categories"] as List<Category> ?? new List<Category>();
+
+    var fieldErrs = ViewData.ModelState.Where(e => e.Value!.Errors.Count > 0)
+        .Select(e => e.Key.Split('.')[0]).Distinct().Count();
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var selCats = Model.Categories ?? new List<int>();
+    var home = Model.OffersHomeService is null ? null : (Model.OffersHomeService.Value ? "1" : "0");
+    var termsErr = Err("Terms") is not null;
+    var hasLicenceAlready = !string.IsNullOrEmpty(Model.LicenseURL);
+}
+
+@section topbar {
+    <span>Already have an account? <b><a href="@Url.Action("Show", "Auth", new { role = "provider" })">Log in</a></b></span>
+}
+
+<div class="form-wrap" style="max-width:720px">
+    <div class="gm-steps-wide">
+        <div class="steps">
+            <div class="s on"><span class="n"><i class="bi bi-check-lg"></i></span>Account type</div><span class="bar"></span>
+            <div class="s on"><span class="n">2</span>Your details</div><span class="bar"></span>
+            <div class="s"><span class="n">3</span>Your plan</div><span class="bar"></span>
+            <div class="s"><span class="n">4</span>Verify</div>
+        </div>
+    </div>
+
+    <div style="text-align:center">
+        <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") Step 2 of 4 · Service provider</span>
+        <h1>Tell us about your business</h1>
+        <p class="sub" style="max-width:520px;margin:12px auto 0">This is what customers see on your public profile. You can change any of it later from your panel.</p>
+    </div>
+
+    @if (fieldErrs > 0)
+    {
+        <div class="banner e">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div><b>@fieldErrs @(fieldErrs == 1 ? "field" : "fields") need your attention</b>Fix the highlighted fields below and try again.</div>
+        </div>
+    }
+
+    <form method="POST" action="@Url.Action("StoreProvider", "Register")" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <div class="gm-form-section">
+            <div class="hd">
+                <span class="ic"><i class="bi bi-person-badge"></i></span>
+                <div><h3>Who you are</h3><p>Your name and the business name customers will see.</p></div>
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label for="FullName">Full name</label>
+                    <div class="input @(Err("FullName") is not null ? "err" : "")">
+                        <i class="bi bi-person lead-ic"></i>
+                        <input id="FullName" name="FullName" type="text" required maxlength="100" pattern=".+\s+.+"
+                               placeholder="Noura Alharbi" value="@Model.FullName">
+                        @if (Err("FullName") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("FullName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+                </div>
+                <div class="field">
+                    <label for="BusinessName">Business name</label>
+                    <div class="input @(Err("BusinessName") is not null ? "err" : "")">
+                        <i class="bi bi-shop lead-ic"></i>
+                        <input id="BusinessName" name="BusinessName" type="text" required maxlength="100"
+                               placeholder="Noura Beauty Studio" value="@Model.BusinessName">
+                        @if (Err("BusinessName") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("BusinessName") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+                </div>
+            </div>
+        </div>
+
+        <div class="gm-form-section">
+            <div class="hd">
+                <span class="ic"><i class="bi bi-envelope-at"></i></span>
+                <div><h3>How customers reach you</h3><p>We use these to send booking requests and reminders.</p></div>
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label for="Email">Email address</label>
+                    <div class="input @(Err("Email") is not null ? "err" : "")">
+                        <i class="bi bi-envelope lead-ic"></i>
+                        <input id="Email" name="Email" type="email" required maxlength="150"
+                               placeholder="noura@@glowstudio.sa" value="@Model.Email">
+                        @if (Err("Email") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("Email") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                </div>
+                <div class="field">
+                    <label for="PhoneNumber">Mobile number</label>
+                    <div class="input @(Err("PhoneNumber") is not null ? "err" : "")">
+                        <i class="bi bi-phone lead-ic"></i>
+                        <input id="PhoneNumber" name="PhoneNumber" type="tel" inputmode="numeric" maxlength="12" data-gm-phone
+                               required pattern="^05[03-9][0-9] ?[0-9]{3} ?[0-9]{4}$" placeholder="05X XXX XXXX" value="@Model.PhoneNumber">
+                        @if (Err("PhoneNumber") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> }
+                    </div>
+                    @if (Err("PhoneNumber") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+                </div>
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label for="City">City</label>
+                    <div class="input @(Err("City") is not null ? "err" : "")">
+                        <i class="bi bi-geo-alt lead-ic"></i>
+                        <select id="City" name="City" required>
+                            <option value="" disabled selected="@string.IsNullOrEmpty(Model.City)">Select your city</option>
+                            @foreach (var c in GlowMeOptions.Cities)
+                            {
+                                <option value="@c" selected="@(Model.City == c)">@c</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                    @if (Err("City") is string e5) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e5</span></div> }
+                </div>
+                <div class="field">
+                    <label for="Password">Password</label>
+                    <div class="input @(Err("Password") is not null ? "err" : "")">
+                        <i class="bi bi-lock lead-ic"></i>
+                        <input id="Password" name="Password" type="password" required minlength="8" maxlength="32"
+                               autocomplete="new-password" data-gm-meter="pwMeter2"
+                               pattern="^(?=.*[A-Z])(?=.*[0-9])(?!.*(.)\1\1).{8,32}$" placeholder="Create a password">
+                        @if (Err("Password") is not null) { <i class="bi bi-exclamation-circle-fill tail"></i> } else { <i class="bi bi-eye tail"></i> }
+                    </div>
+                    <div class="meter" id="pwMeter2"><i></i><i></i><i></i></div>
+                    @if (Err("Password") is string e6)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e6</span></div>
+                    }
+                    else
+                    {
+                        <div class="hint n"><i class="bi bi-info-circle"></i><span>At least 8 characters, one number and one capital letter.</span></div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="gm-form-section">
+            <div class="hd">
+                <span class="ic"><i class="bi bi-stars"></i></span>
+                <div><h3>What you offer</h3><p>Pick your categories — you add the exact services and prices after verification.</p></div>
+            </div>
+            <div class="field" style="margin-top:12px">
+                <label>Service categories</label>
+                <div class="tags" style="margin-top:0">
+                    @foreach (var cat in categories)
+                    {
+                        <label class="tag @(selCats.Contains(cat.CategoryID) ? "on" : "")">
+                            <input class="gm-input" type="checkbox" name="Categories" value="@cat.CategoryID"
+                                   checked="@selCats.Contains(cat.CategoryID)">
+                            <i class="bi bi-check-lg"></i> @cat.CategoryName
+                        </label>
+                    }
+                </div>
+                @if (Err("Categories") is string e7)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e7</span></div>
+                }
+                else
+                {
+                    <div class="hint n"><i class="bi bi-info-circle"></i><span>Pick at least one.</span></div>
+                }
+            </div>
+            <div class="field">
+                <label>Do you travel to customers?</label>
+                <div class="tags" style="margin-top:0">
+                    <label class="tag @(home == "1" ? "on" : "")">
+                        <input class="gm-input" type="radio" name="OffersHomeService" value="true" required checked="@(home == "1")">
+                        <i class="bi bi-house-door"></i> Yes, I offer home visits
+                    </label>
+                    <label class="tag @(home == "0" ? "on" : "")">
+                        <input class="gm-input" type="radio" name="OffersHomeService" value="false" required checked="@(home == "0")">
+                        <i class="bi bi-shop"></i> Studio only
+                    </label>
+                </div>
+                @if (Err("OffersHomeService") is string e8) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e8</span></div> }
+            </div>
+        </div>
+
+        <div class="gm-form-section">
+            <div class="hd">
+                <span class="ic"><i class="bi bi-patch-check"></i></span>
+                <div><h3>Your licence</h3><p>Upload the licence or certificate that allows you to offer these services. An admin checks it before your profile goes live.</p></div>
+            </div>
+            <div class="field" style="margin-top:12px">
+                <label for="license">Licence document</label>
+                <label class="gm-upload @(Err("License") is not null ? "err" : "")" for="license">
+                    <span class="ic"><i class="bi bi-cloud-arrow-up"></i></span>
+                    <span class="tx"><b data-gm-filename>Choose a file</b><span>PDF, JPG, PNG or WebP · up to 5 MB</span></span>
+                    <input class="gm-file" id="license" name="License" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required>
+                </label>
+                @if (Err("License") is string e9)
+                {
+                    <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e9</span></div>
+                }
+                else if (hasLicenceAlready)
+                {
+                    <div class="hint n"><i class="bi bi-check-circle"></i><span>A licence is already attached — choose a file only if you want to replace it.</span></div>
+                }
+                else
+                {
+                    <div class="hint n"><i class="bi bi-shield-lock"></i><span>Only GlowMe admins can open this file.</span></div>
+                }
+            </div>
+        </div>
+
+        <label class="check">
+            <input class="gm-input" type="checkbox" name="Terms" value="true" required checked="@Model.Terms">
+            <span class="box @(termsErr ? "err" : "")"><i class="bi bi-check-lg"></i></span>
+            <span style="@(termsErr ? "color:var(--danger)" : "")">
+                I accept the <a href="@Url.Action("Terms", "Static")" style="@(termsErr ? "color:var(--danger)" : "")">Terms of Use</a>,
+                the <a href="@Url.Action("Terms", "Static")" style="@(termsErr ? "color:var(--danger)" : "")">Provider Agreement</a>
+                and the 10% commission on completed bookings.
+            </span>
+        </label>
+
+        <div class="row-btns">
+            <a class="btn b-line sm" href="@Url.Action("Type", "Register")">Back</a>
+            <button type="submit" class="btn b-plum">Continue to plans <i class="bi bi-arrow-right"></i></button>
+        </div>
+    </form>
+</div>

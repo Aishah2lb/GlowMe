@@ -1,0 +1,76 @@
+@using System.Globalization
+@using GlowMe.Models
+@model GlowMe.ViewModels.Customer.BookCardViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Pay the remaining balance";
+    ViewData["active"] = "My bookings";
+
+    var booking = (Booking)ViewData["booking"]!;
+    var p = booking.Provider!;
+    var remaining = booking.RemainingAmount();
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    My bookings <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    @booking.Ref() <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Pay the rest</b>
+</div>
+<h1 class="h-page">Pay the remaining balance</h1>
+<p class="sub">Settle the rest of @booking.Ref() online. SAR @remaining.ToString("N2", CultureInfo.InvariantCulture) left to pay.</p>
+<form method="POST" action="@Url.Action("PayRemainingStore", "CustomerBooking", new { booking = booking.BookingID })">
+    @Html.AntiForgeryToken()
+    <div class="cols-book">
+        <div class="card">
+            <div class="sec-t"><h3>Card details</h3><span class="chip"><i class="bi bi-shield-lock"></i> Secured by the payment gateway</span></div>
+            <div class="field">
+                <label for="card_name">Name on card</label>
+                <div class="input @(Err("card_name") is not null ? "err" : "")">
+                    <i class="bi bi-person"></i>
+                    <input id="card_name" name="card_name" type="text" maxlength="60" placeholder="SARA ALQAHTANI" value="@Model.card_name">
+                </div>
+                @if (Err("card_name") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+            </div>
+            <div class="field">
+                <label for="card_number">Card number</label>
+                <div class="input @(Err("card_number") is not null ? "err" : "")">
+                    <i class="bi bi-credit-card-2-front"></i>
+                    <input id="card_number" name="card_number" type="text" inputmode="numeric" maxlength="19"
+                           data-gm-card placeholder="5555 4444 3333 2222" value="@Model.card_number">
+                </div>
+                @if (Err("card_number") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="field">
+                    <label for="card_expiry">Expiry date</label>
+                    <div class="input @(Err("card_expiry") is not null ? "err" : "")">
+                        <i class="bi bi-calendar3"></i>
+                        <input id="card_expiry" name="card_expiry" type="text" inputmode="numeric" maxlength="7"
+                               data-gm-expiry placeholder="MM / YY" value="@Model.card_expiry">
+                    </div>
+                    @if (Err("card_expiry") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                </div>
+                <div class="field">
+                    <label for="card_cvc">Security code</label>
+                    <div class="input @(Err("card_cvc") is not null ? "err" : "")">
+                        <i class="bi bi-lock"></i>
+                        <input id="card_cvc" name="card_cvc" type="text" inputmode="numeric" maxlength="3" placeholder="123">
+                    </div>
+                    @if (Err("card_cvc") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+                </div>
+            </div>
+        </div>
+        <aside class="card sum">
+            <h3>Summary</h3>
+            <div class="line" style="margin-top:12px"><span>@p.BusinessName</span><b>@booking.Ref()</b></div>
+            <div class="line"><span>Total</span><b>SAR @booking.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</b></div>
+            <div class="line"><span>Already paid</span><b>− SAR @booking.PaidAmount().ToString("N2", CultureInfo.InvariantCulture)</b></div>
+            <div class="line tot"><span>Pay now</span><span>SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+            <button type="submit" class="btn b-plum wide" style="margin-top:18px">
+                Pay SAR @remaining.ToString("N2", CultureInfo.InvariantCulture)
+            </button>
+        </aside>
+    </div>
+</form>

@@ -1,0 +1,82 @@
+@using System.Globalization
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminProfileViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Profile";
+    ViewData["active"] = "Profile";
+
+    var me = Model.Me;
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Profile</b></div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g gm-flash"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<h1 class="h-page">My profile</h1>
+<p class="sub">Your administrator details and password.</p>
+
+<div class="cols2">
+    <form method="POST" action="@Url.Action("Update", "AdminProfile")" class="card">
+        @Html.AntiForgeryToken()
+        <div class="sec-t"><h3>Your details</h3><span class="chip">@me.AdminRole</span></div>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+            @await Html.PartialAsync("_Avatar", new AvatarModel { Name = me.FullName, Size = 56 })
+            <div>
+                <b style="font-size:15px">@me.FullName</b>
+                <div style="font-size:12.5px;color:var(--plum-50)">Member since @me.CreatedAt.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</div>
+            </div>
+        </div>
+        <div class="field">
+            <label for="FullName">Full name</label>
+            <div class="input @(Err("FullName") is not null ? "err" : "")">
+                <i class="bi bi-person"></i>
+                <input id="FullName" name="FullName" type="text" maxlength="100" value="@Model.Form.FullName" required>
+            </div>
+            @if (Err("FullName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+        </div>
+        <div class="field">
+            <label for="Email">Email address</label>
+            <div class="input @(Err("Email") is not null ? "err" : "")">
+                <i class="bi bi-envelope"></i>
+                <input id="Email" name="Email" type="email" maxlength="150" value="@Model.Form.Email" required>
+            </div>
+            @if (Err("Email") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+        </div>
+
+        <input type="hidden" name="AdminRole" value="@me.AdminRole">
+        <button type="submit" class="btn b-plum" style="margin-top:16px">Save changes</button>
+    </form>
+
+    <form method="POST" action="@Url.Action("Password", "AdminProfile")" class="card">
+        @Html.AntiForgeryToken()
+        <div class="sec-t"><h3 style="font-size:18px">Change password</h3></div>
+        <div class="field">
+            <label for="current_password">Current password</label>
+            <div class="input @(Err("current_password") is not null ? "err" : "")">
+                <i class="bi bi-lock"></i><input id="current_password" name="current_password" type="password" required>
+            </div>
+            @if (Err("current_password") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+        </div>
+        <div class="field">
+            <label for="Password">New password</label>
+            <div class="input @(Err("Password") is not null ? "err" : "")">
+                <i class="bi bi-lock"></i>
+                <input id="Password" name="Password" type="password" minlength="8" maxlength="32" data-gm-meter="pm"
+                       pattern="^(?=.*[A-Z])(?=.*[0-9]).{8,32}$" required>
+            </div>
+            <div class="meter" id="pm"><i></i><i></i><i></i></div>
+            @if (Err("Password") is string e4) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e4</span></div> }
+        </div>
+        <div class="field">
+            <label for="Password_confirmation">Confirm new password</label>
+            <div class="input">
+                <i class="bi bi-lock-fill"></i>
+                <input id="Password_confirmation" name="Password_confirmation" type="password" minlength="8" maxlength="32" required>
+            </div>
+        </div>
+        <button type="submit" class="btn b-plum" style="margin-top:14px">Update password</button>
+    </form>
+</div>

@@ -1,0 +1,118 @@
+@using System.Globalization
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminPaymentsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Payments";
+    ViewData["active"] = "Payments";
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Payments</b></div>
+<div class="gm-page-head">
+    <div><h1 class="h-page">Payments</h1><p class="sub">@Model.Payments.Total payments</p></div>
+</div>
+
+<details class="gm-filters" open="@(Model.ActiveFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Filters</span>
+        @if (Model.ActiveFilters > 0)
+        {
+            <span class="count">@Model.ActiveFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "AdminPayment")">
+            <div class="row">
+                <div class="field">
+                    <label for="f_type">Payment type</label>
+                    <div class="input">
+                        <i class="bi bi-tag"></i>
+                        <select id="f_type" name="type">
+                            <option value="">All types</option>
+                            @foreach (var t in new[] { "Deposit", "Full payment", "Remaining balance", "Subscription" })
+                            {
+                                <option value="@t" selected="@(Model.Type == t)">@t</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="f_status">Status</label>
+                    <div class="input">
+                        <i class="bi bi-flag"></i>
+                        <select id="f_status" name="status">
+                            <option value="">All statuses</option>
+                            @foreach (var st in new[] { "Pending", "Paid", "Failed", "Refunded" })
+                            {
+                                <option value="@st" selected="@(Model.Status == st)">@st</option>
+                            }
+                        </select>
+                        <i class="bi bi-chevron-down tail"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "AdminPayment")"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</details>
+
+<div class="card" style="margin-top:22px">
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Reference</th><th>For</th><th>Type</th><th>Method</th><th>Status</th><th class="num">Amount</th><th class="num">Commission</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+                @if (Model.Payments.Count > 0)
+                {
+                    foreach (var pay in Model.Payments.Items)
+                    {
+                        <tr>
+                            <td><b>@(pay.TransactionReference ?? "—")</b></td>
+                            <td>
+                                @if (pay.BookingID is not null)
+                                {
+                                    @:@pay.Booking?.Ref() · @pay.Booking?.Provider?.BusinessName
+                                }
+                                else
+                                {
+                                    @:Subscription · @pay.Subscription?.Provider?.BusinessName
+                                }
+                            </td>
+                            <td>@pay.PaymentType</td>
+                            <td>@pay.PaymentMethod</td>
+                            <td>
+                                <span class="chip @(pay.PaymentStatus == "Paid" ? "ok" : pay.PaymentStatus is "Refunded" or "Failed" ? "warn" : "")">
+                                    @pay.PaymentStatus
+                                </span>
+                            </td>
+                            <td class="num">SAR @pay.Amount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="num">@(pay.CommissionAmount is not null ? "SAR " + pay.CommissionAmount.Value.ToString("N2", CultureInfo.InvariantCulture) : "—")</td>
+                            <td>@(pay.PaidAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                            <td>
+                                <div class="gm-row-actions">
+                                    @if (pay.BookingID is not null)
+                                    {
+                                        <a class="btn b-line sm" href="@Url.Action("Show", "AdminBooking", new { booking = pay.BookingID })" title="Booking"><i class="bi bi-eye"></i></a>
+                                        <a class="btn b-line sm" href="@Url.Action("Invoice", "AdminBooking", new { booking = pay.BookingID })" target="_blank" rel="noopener" title="Invoice"><i class="bi bi-printer"></i></a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="9" class="gm-empty-sm">No payments match your filters.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="gm-pager">
+        @await Html.PartialAsync("_Pagination", PaginationModel.From(Model.Payments, Context.Request))
+    </div>
+</div>

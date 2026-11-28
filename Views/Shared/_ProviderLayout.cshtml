@@ -1,0 +1,219 @@
+@using System.Globalization
+@using GlowMe.Data
+@using GlowMe.Support
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Db
+@{
+    Layout = null;
+    ViewData["shellCss"] = "gm-provider.css";
+    ViewData["title"] ??= "GlowMe Pro";
+    var active = ViewData["active"]?.ToString() ?? "Dashboard";
+
+    var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var meId = User.IsInRole("provider") && int.TryParse(claim, out var pid) ? pid : (int?)null;
+
+    var me = meId is null
+        ? null
+        : Db.ServiceProviders
+            .Include(p => p.Subscriptions).ThenInclude(s => s.Plan)
+            .FirstOrDefault(p => p.ProviderID == meId);
+
+    var avatarUrl = Img.Url(me?.ProfilePhotoURL);
+
+    var pendingCount = me is null ? 0 : Db.Bookings.Count(b => b.ProviderID == me.ProviderID && b.BookingStatus == "Pending");
+    var completedCount = me is null ? 0 : Db.Bookings.Count(b => b.ProviderID == me.ProviderID && b.BookingStatus == "Completed");
+
+    var bookingIds = me is null
+        ? Enumerable.Empty<int>().AsQueryable()
+        : Db.Bookings.Where(b => b.ProviderID == me.ProviderID).Select(b => b.BookingID);
+
+    var cutoff = DateTime.Now.AddDays(-30);
+    var newReviews = me is null
+        ? 0
+        : Db.Reviews.Count(r => bookingIds.Contains(r.BookingID) && r.ReviewStatus == "Visible" && r.CreatedAt >= cutoff);
+
+    var unreadMsgs = me is null
+        ? 0
+        : Db.Messages.Count(m => m.ProviderID == me.ProviderID && m.SenderType == "Customer" && !m.IsRead);
+
+    var sub = me?.ActiveSubscription();
+    var bookable = me?.IsBookable() ?? false;
+
+    var notifs = me is null
+        ? new List<GlowMe.Models.Notification>()
+        : Db.Notifications.Where(n => n.ProviderID == me.ProviderID)
+            .OrderByDescending(n => n.CreatedAt).Take(8).ToList();
+
+    var unreadNotif = me is null ? 0 : Db.Notifications.Count(n => n.ProviderID == me.ProviderID && !n.IsRead);
+
+    var decided = me is null ? 0 : Db.Bookings.Count(b => b.ProviderID == me.ProviderID
+        && (b.BookingStatus == "Accepted" || b.BookingStatus == "Completed" || b.BookingStatus == "Rejected"));
+    var acc = me is null ? 0 : Db.Bookings.Count(b => b.ProviderID == me.ProviderID
+        && (b.BookingStatus == "Accepted" || b.BookingStatus == "Completed"));
+    var acceptedPct = decided > 0 ? (int)Math.Round(acc / (double)decided * 100) : 100;
+
+    var nav = new Dictionary<string, List<(string Label, string Url, string Icon, int? Count)>>
+    {
+        ["Workspace"] = new()
+        {
+            ("Dashboard", Url.Action("Dashboard", "ProviderDashboard")!, "bi-grid-1x2", null),
+
+            ("Requests", Url.Action("Index", "ProviderRequest")!, "bi-inbox", pendingCount),
+            ("Schedule", Url.Action("Index", "ProviderSchedule")!, "bi-calendar2-week", null),
+            ("Services", Url.Action("Index", "ProviderService")!, "bi-scissors", null),
+            ("Portfolio", Url.Action("Index", "ProviderPortfolio")!, "bi-images", null),
+        },
+        ["Business"] = new()
+        {
+            ("Earnings", Url.Action("Index", "ProviderEarnings")!, "bi-cash-coin", null),
+            ("Reviews", Url.Action("Index", "ProviderReview")!, "bi-star", newReviews > 0 ? newReviews : null),
+            ("Messages", Url.Action("Index", "ProviderMessage")!, "bi-chat-dots", unreadMsgs > 0 ? unreadMsgs : null),
+        },
+        ["Account"] = new()
+        {
+            ("Subscription", Url.Action("Index", "ProviderSubscription")!, "bi-wallet2", null),
+        },
+    };
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    @await Html.PartialAsync("_Head")
+</head>
+<body class="gm-provider" data-gm-chat="@Url.Content("~/chat")" data-gm-chat-unread="@unreadMsgs">
+<div class="frame">
+    <div class="shell">
+        <aside class="side">
+            <div class="brandrow">
+                <a href="@Url.Action("Dashboard", "ProviderDashboard")"><img class="brand" src="~/img/logo_light.png" alt="GlowMe"></a>
+                <span class="pro">PRO</span>
+            </div>
+            <div class="who-card">
+                <div class="idrow">
+                    @if (avatarUrl is not null)
+                    {
+                        <img src="@Url.Content(avatarUrl)" alt="@me!.FullName">
+                    }
+                    else
+                    {
+                        @await Html.PartialAsync("_Avatar", new GlowMe.Views.Shared.AvatarModel { Name = me?.FullName ?? "GM", Size = 46 })
+                    }
+                    <div><b>@me?.BusinessName</b><div class="who">@me?.FullName · @me?.City</div></div>
+                </div>
+            </div>
+            <div class="live" style="@(bookable ? "" : "opacity:.55")">
+                <i></i> Accepting bookings <span>@(bookable ? "ON" : "OFF")</span>
+            </div>
+            <nav class="navi">
+                @foreach (var group in nav)
+                {
+                    <div class="lbl">@group.Key</div>
+                    foreach (var (label, url, icon, count) in group.Value)
+                    {
+                        <a href="@url" class="@(active == label ? "on" : "")">
+                            <i class="bi @icon"></i>@label
+                            @if (count is not null)
+                            {
+                                <span class="count @(count == 0 ? "zero" : "")">@count</span>
+                            }
+                        </a>
+                    }
+                }
+            </nav>
+            @if (sub is not null)
+            {
+                <div class="side-card" id="gmPlanCard">
+                    <button type="button" class="gm-dismiss" title="Hide"
+                            onclick="document.getElementById('gmPlanCard').hidden=true;try{localStorage.setItem('gmPlanHidden','1')}catch(e){}">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                    <div class="t">
+                        <b>@sub.Plan?.PlanName</b>
+                        <span class="chip ok" style="font-size:10.5px;padding:4px 9px">@(bookable ? "Active" : "Inactive")</span>
+                    </div>
+                    <p>
+                        SAR @sub.Plan?.Price.ToString("N0", CultureInfo.InvariantCulture)
+                        / @(sub.Plan?.DurationDays >= 365 ? "year" : "month")
+                        · renews on @sub.EndDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)<br>
+                        10% commission per completed booking
+                    </p>
+                    <a href="@Url.Action("Index", "ProviderSubscription")">Manage subscription</a>
+                </div>
+            }
+        </aside>
+        <div class="md-backdrop"></div>
+        <div class="content">
+            <header class="topbar">
+                <button type="button" class="md-burger" data-md-toggle aria-label="Menu" aria-expanded="false"><i class="bi bi-list"></i></button>
+                <form class="tsearch" method="GET" action="@Url.Action("Index", "ProviderRequest")">
+                    <i class="bi bi-search"></i>
+                    <input name="q" type="text" placeholder="Search a customer, a booking or a service" value="@Context.Request.Query["q"]">
+                </form>
+                <span class="sp"></span>
+                <div class="chip"><i class="bi bi-calendar3"></i> @DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture)</div>
+                <a class="btn b-line sm" href="@Url.Action("Index", "ProviderSchedule")"><i class="bi bi-calendar2-range"></i> Set my hours</a>
+                <div class="pos" style="position:relative">
+                    <div class="icon-btn" data-gm-pop="notifPanel">
+                        <i class="bi bi-bell"></i>
+                        @if (unreadNotif > 0)
+                        {
+                            <span class="dot"></span>
+                        }
+                    </div>
+                    <div class="panel" id="notifPanel" data-gm-popover hidden>
+                        <div class="sec-t">
+                            <h3 style="font-size:18px">Notifications</h3>
+                            <a href="@Url.Action("Index", "ProviderNotification")" style="font-size:12.5px;color:var(--rose);font-weight:700">See all</a>
+                        </div>
+                        @if (notifs.Count > 0)
+                        {
+                            foreach (var n in notifs)
+                            {
+                                <div class="nrow @(n.IsRead ? "" : "unread")">
+                                    @await Html.PartialAsync("_NotifIcon", n.NotificationType)
+                                    <div><b>@n.NotificationType</b><p>@n.Message</p><div class="t">@Fmt.RelativeDay(n.CreatedAt)</div></div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="nrow"><div><p>No notifications yet.</p></div></div>
+                        }
+                        <a class="btn b-line wide" style="margin-top:14px" href="@Url.Action("Index", "ProviderNotification")">See all notifications</a>
+                    </div>
+                </div>
+                <div class="gm-acct">
+                    <button type="button" class="gm-acct-btn" data-gm-acct>
+                        @if (avatarUrl is not null)
+                        {
+                            <img src="@Url.Content(avatarUrl)" alt="">
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_Avatar", new GlowMe.Views.Shared.AvatarModel { Name = me?.FullName ?? "GM", Size = 32 })
+                        }
+                        <span class="nm">@((me?.FullName ?? "").Split(' ')[0])<span class="rl">Provider</span></span>
+                        <i class="bi bi-chevron-down caret"></i>
+                    </button>
+                    <div class="gm-acct-menu" hidden>
+                        <div class="hd"><b>@me?.BusinessName</b><span>@me?.Email</span></div>
+                        <a href="@Url.Action("Edit", "ProviderProfile")"><i class="bi bi-person"></i> My profile</a>
+                        <a href="@Url.Action("Index", "ProviderSubscription")"><i class="bi bi-wallet2"></i> Subscription</a>
+                        <form method="POST" action="@Url.Action("Logout", "Auth")"
+                              data-gm-confirm="You will be signed out of your GlowMe provider panel."
+                              data-gm-confirm-title="Log out?" data-gm-confirm-ok="Log out" data-gm-confirm-tone="safe">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="danger"><i class="bi bi-box-arrow-right"></i> Log out</button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+            <div class="page">
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+</div>
+<script>try{if(localStorage.getItem('gmPlanHidden')==='1'){var c=document.getElementById('gmPlanCard');if(c)c.hidden=true;}}catch(e){}</script>
+</body>
+</html>

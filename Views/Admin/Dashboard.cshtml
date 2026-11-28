@@ -1,0 +1,80 @@
+@using System.Globalization
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Admin.AdminDashboardViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Admin dashboard";
+    ViewData["active"] = "Dashboard";
+}
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") @DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture)</span>
+        <h1 class="h-page" style="margin-top:10px">Platform overview</h1>
+        <p class="sub">A snapshot of GlowMe across all providers and customers.</p>
+    </div>
+    <a class="btn b-plum" href="@Url.Action("Index", "AdminReport")"><i class="bi bi-graph-up-arrow"></i> Full reports</a>
+</div>
+
+<div class="kpis">
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-person-heart"></i></span></div><div class="n">@Model.Customers</div><div class="l">Customers</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-scissors"></i></span></div><div class="n">@Model.Providers</div><div class="l">Service providers</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-calendar2-check"></i></span></div><div class="n">@Model.BookingsMonth</div><div class="l">Bookings this month</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-star"></i></span></div><div class="n">@Model.AvgRating.ToString("N1", CultureInfo.InvariantCulture)</div><div class="l">Average rating</div></div>
+</div>
+<div class="kpis" style="margin-top:5px">
+    <div class="kpi dark gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-percent"></i></span></div><div class="n">SAR @Model.CommissionMonth.ToString("N0", CultureInfo.InvariantCulture)</div><div class="l">Commission this month</div></div>
+    <div class="kpi dark gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-wallet2"></i></span></div><div class="n">SAR @Model.SubsMonth.ToString("N0", CultureInfo.InvariantCulture)</div><div class="l">Subscription income this month</div></div>
+    <div class="kpi gm-kpi-center">
+        <div class="top"><span class="ic"><i class="bi bi-cash-stack"></i></span><span class="chip">this month</span></div>
+        <div class="n">SAR @((Model.CommissionMonth + Model.SubsMonth).ToString("N0", CultureInfo.InvariantCulture))</div>
+        <div class="l">Total GlowMe profit</div>
+    </div>
+    <div class="kpi gm-kpi-center">
+        <div class="top"><span class="ic"><i class="bi bi-graph-up-arrow"></i></span></div>
+        <div class="n"><a href="@Url.Action("Index", "AdminReport")" style="color:var(--plum)">Reports</a></div>
+        <div class="l">Performance &amp; profit</div>
+    </div>
+</div>
+
+@{
+    ViewData["chartTitle"] = "Platform trend";
+    ViewData["chartSub"] = "Last six months";
+}
+@await Html.PartialAsync("_Chart", new ChartModel
+{
+    Id = "adminChart",
+    Type = "bar",
+    Labels = Model.Chart.Labels,
+    Series = new List<ChartSeries>
+    {
+        new() { Label = "Commission (SAR)", Data = Model.Chart.Commission },
+        new() { Label = "Subscriptions (SAR)", Data = Model.Chart.Subs },
+        new() { Label = "Bookings", Data = Model.Chart.Bookings.Select(b => (decimal)b).ToList() },
+    },
+})
+
+<div class="card" style="margin-top:24px">
+    <div class="sec-t">
+        <h3>Latest bookings</h3>
+        <a href="@Url.Action("Index", "AdminBooking")" style="font-size:12.5px;color:var(--rose);font-weight:700">See all</a>
+    </div>
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Booking</th><th>Customer</th><th>Provider</th><th>Date</th><th>Status</th><th class="num">Total</th></tr></thead>
+            <tbody>
+                @foreach (var b in Model.Latest)
+                {
+                    <tr>
+                        <td><b>@b.Ref()</b></td>
+                        <td>@b.Customer!.FullName</td>
+                        <td>@b.Provider!.BusinessName</td>
+                        <td>@b.BookingDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                        <td>@await Html.PartialAsync("_Status", new StatusModel { Status = b.BookingStatus, Shell = "provider" })</td>
+                        <td class="num">SAR @b.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

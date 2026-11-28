@@ -1,0 +1,78 @@
+@model GlowMe.Views.Admin.CatFormModel
+@{
+    var cat = Model.Category;
+    var supports = Model.SupportsImage;
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var urlValue = cat is not null && (cat.ImageURL ?? "").StartsWith("http", StringComparison.OrdinalIgnoreCase)
+        ? cat.ImageURL
+        : "";
+}
+<div class="scrim gm-dialog" id="@Model.Id" hidden>
+    <div class="dlg" style="max-width:560px">
+        <form method="POST" action="@Model.Action" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <h3>@Model.Title <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+
+            <div class="field">
+                <label>Category name</label>
+                <div class="input @(Err("CategoryName") is not null ? "err" : "")">
+                    <i class="bi bi-tag"></i>
+                    <input name="CategoryName" maxlength="50" value="@cat?.CategoryName" required>
+                </div>
+                @if (Err("CategoryName") is string e1) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e1</span></div> }
+            </div>
+
+            <div class="field">
+                <label>Description</label>
+                <textarea class="ta" name="Description" maxlength="300" style="min-height:76px">@cat?.Description</textarea>
+            </div>
+
+            @if (supports)
+            {
+                <div class="field">
+                    <label>Category picture</label>
+                    <div class="gm-img-pick">
+                        <span class="prev" style="background-image:url('@(cat is not null ? Url.Content(cat.PictureUrl()) : "")')"></span>
+                        <div class="bd">
+                            <div class="gm-seg-mini">
+                                <button type="button" data-gm-imgmode="url" class="on">Image address</button>
+                                <button type="button" data-gm-imgmode="file">Upload a file</button>
+                            </div>
+                            <div data-gm-imgpane="url">
+                                <div class="input @(Err("image_url") is not null ? "err" : "")">
+                                    <i class="bi bi-link-45deg"></i>
+                                    <input type="url" name="image_url" data-gm-imgurl maxlength="500" placeholder="https://…" value="@urlValue">
+                                </div>
+                                @if (Err("image_url") is string e2) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e2</span></div> }
+                            </div>
+                            <div data-gm-imgpane="file" hidden>
+                                <label class="btn b-line sm">
+                                    <i class="bi bi-upload"></i> Choose a picture
+                                    <input class="gm-file" type="file" name="image_file" data-gm-imgfile accept="image/jpeg,image/png,image/webp">
+                                </label>
+                                @if (Err("image_file") is string e3) { <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@e3</span></div> }
+                            </div>
+                            <div class="hint n"><i class="bi bi-info-circle"></i><span>Paste a link or upload a file (JPG/PNG/WebP, up to 5 MB).</span></div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="banner n">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>
+                        <b>Pictures are not enabled yet</b>
+                        Run <code>implementation/database/03_category_image.sql</code> to add the ImageURL column, then you can set a picture here.
+                    </div>
+                </div>
+            }
+
+            <div style="display:flex;gap:12px;margin-top:20px">
+                <button type="button" class="btn b-line" style="flex:1" data-gm-close>Cancel</button>
+                <button type="submit" class="btn b-plum" style="flex:1">Save</button>
+            </div>
+        </form>
+    </div>
+</div>

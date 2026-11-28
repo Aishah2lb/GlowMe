@@ -1,0 +1,63 @@
+@using System.Globalization
+@using GlowMe.Models
+@model Booking
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Completed";
+    ViewData["active"] = "Schedule";
+
+    var cust = Model.Customer!;
+    var commission = Math.Round(Model.TotalAmount * 0.10m, 2);
+    var net = Math.Round(Model.TotalAmount - commission, 2);
+    var deposit = Model.Payments.FirstOrDefault(p => p.PaymentType == "Deposit");
+    var remaining = Model.Payments.FirstOrDefault(p => p.PaymentType == "Remaining balance");
+}
+
+<div style="text-align:center;padding-top:14px">
+    <div class="seal"><i class="bi bi-check2-all"></i></div>
+    <h1 class="h-page" style="font-size:36px">Booking @Model.Ref() is completed</h1>
+    <p class="sub" style="max-width:580px;margin:10px auto 0">
+        SAR @net.ToString("N2", CultureInfo.InvariantCulture) was added to your
+        @DateTime.Today.ToString("MMMM", CultureInfo.InvariantCulture) earnings and
+        @cust.FirstName() was invited to rate the service.
+    </p>
+</div>
+<div class="ticket" style="margin-top:30px">
+    <div class="ref">
+        <div>
+            <div style="font-size:12px;color:var(--plum-50);letter-spacing:.1em;text-transform:uppercase;font-weight:800">Completed booking</div>
+            <b>@Model.Ref()</b>
+        </div>
+        <span class="pill-status s-completed"><i class="bi bi-star-fill"></i> Completed</span>
+    </div>
+    <div class="money">
+        <div class="r"><span>Booking total</span><span>SAR @Model.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        @if (deposit is not null)
+        {
+            <div class="r">
+                <span>Deposit (paid @deposit.PaidAt?.ToString("d MMM", CultureInfo.InvariantCulture))</span>
+                <span>SAR @deposit.Amount.ToString("N2", CultureInfo.InvariantCulture)</span>
+            </div>
+        }
+        @if (remaining is not null)
+        {
+            <div class="r">
+                <span>Remaining (@remaining.PaymentMethod)</span>
+                <span>SAR @remaining.Amount.ToString("N2", CultureInfo.InvariantCulture)</span>
+            </div>
+        }
+        <div class="r"><span>GlowMe commission (10%)</span><span>− SAR @commission.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+        <div class="r big"><span>Added to your earnings</span><span>SAR @net.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+    </div>
+    <div class="banner n">
+        <i class="bi bi-star"></i>
+        <div>
+            <b>@cust.FirstName() can now write a review</b>
+            Only customers with a completed booking can rate you, which is why your rating comes from real appointments.
+        </div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:20px">
+        <a class="btn b-plum" style="flex:1" href="@Url.Action("Index", "ProviderEarnings")"><i class="bi bi-cash-coin"></i> See my earnings</a>
+        <a class="btn b-line" style="flex:1" href="@Url.Action("Index", "ProviderSchedule")">Back to schedule</a>
+    </div>
+</div>

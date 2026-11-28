@@ -1,0 +1,86 @@
+@using System.Globalization
+@using GlowMe.Support
+@model GlowMe.Controllers.Admin.AdminReportsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["title"] = "Reports";
+    ViewData["active"] = "Reports";
+
+    var activeFilters = Context.Request.Query.ContainsKey("from") || Context.Request.Query.ContainsKey("to") ? 2 : 0;
+}
+
+<div class="crumbs">Dashboard <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>Reports</b></div>
+<div class="gm-page-head">
+    <div>
+        <h1 class="h-page">Reports</h1>
+        <p class="sub">Performance and profit · @Fmt.LongDate(Model.From) – @Fmt.LongDate(Model.To)</p>
+    </div>
+    <a class="btn b-line" href="@Url.Action("Print", "AdminReport", new { from = Model.From.ToString("yyyy-MM-dd"), to = Model.To.ToString("yyyy-MM-dd") })"
+       target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print report</a>
+</div>
+
+<details class="gm-filters" open="@(activeFilters > 0)">
+    <summary>
+        <span class="ic"><i class="bi bi-funnel"></i></span>
+        <span>Report period</span>
+        @if (activeFilters > 0)
+        {
+            <span class="count">@activeFilters</span>
+        }
+        <i class="bi bi-chevron-down caret"></i>
+    </summary>
+    <div class="bd">
+        <form method="GET" action="@Url.Action("Index", "AdminReport")">
+            <div class="row">
+                <div class="field">
+                    <label for="f_from">From</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_from" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"></div>
+                </div>
+                <div class="field">
+                    <label for="f_to">To</label>
+                    <div class="input"><i class="bi bi-calendar3"></i><input id="f_to" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"></div>
+                </div>
+            </div>
+            <div class="acts">
+                <button type="submit" class="btn b-plum sm"><i class="bi bi-search"></i> Apply filters</button>
+                <a class="btn b-line sm" href="@Url.Action("Index", "AdminReport")"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</details>
+
+<h3 style="margin-top:24px;font-size:18px">Performance</h3>
+<div class="kpis">
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-person-heart"></i></span></div><div class="n">@Model.Customers</div><div class="l">Total customers</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-scissors"></i></span></div><div class="n">@Model.Providers</div><div class="l">Active providers</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-calendar2-check"></i></span></div><div class="n">@Model.Bookings</div><div class="l">Bookings in period</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-star"></i></span></div><div class="n">@Model.AvgRating.ToString("N1", CultureInfo.InvariantCulture)</div><div class="l">Average rating</div></div>
+</div>
+
+<h3 style="margin-top:12px;font-size:18px">Profit</h3>
+<div class="kpis">
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-percent"></i></span></div><div class="n">SAR @Model.Commission.ToString("N0", CultureInfo.InvariantCulture)</div><div class="l">Commission (completed bookings)</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-wallet2"></i></span></div><div class="n">SAR @Model.SubIncome.ToString("N0", CultureInfo.InvariantCulture)</div><div class="l">Subscription income</div></div>
+    <div class="kpi dark gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-cash-stack"></i></span></div><div class="n">SAR @Model.TotalProfit.ToString("N0", CultureInfo.InvariantCulture)</div><div class="l">Total GlowMe profit</div></div>
+    <div class="kpi gm-kpi-center"><div class="top"><span class="ic"><i class="bi bi-check2-circle"></i></span></div><div class="n">@Model.Completed</div><div class="l">Completed bookings</div></div>
+</div>
+
+<div class="card" style="margin-top:24px">
+    <div class="sec-t"><h3>Top providers by completed bookings</h3></div>
+    <div class="md-table-scroll">
+        <table class="tbl">
+            <thead><tr><th>Provider</th><th>City</th><th class="num">Rating</th><th class="num">Completed bookings</th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.ProviderRows)
+                {
+                    <tr>
+                        <td><b>@row.Provider.BusinessName</b></td>
+                        <td>@row.Provider.City</td>
+                        <td class="num">@((row.Provider.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</td>
+                        <td class="num">@row.CompletedCount</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

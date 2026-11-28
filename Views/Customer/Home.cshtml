@@ -1,0 +1,93 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.CustomerHomeViewModel
+@{
+    Layout = "_CustomerLayout";
+    ViewData["title"] = "Home";
+    ViewData["active"] = "Home";
+
+    var me = Model.Me;
+}
+
+<div class="crumbs"><b>Home</b></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") @Model.Greeting, @me.FirstName()</span>
+        <h1 class="h-page" style="margin-top:10px">What are we booking today?</h1>
+        <p class="sub">
+            @Model.Counts["makeup"] makeup providers, @Model.Counts["hair"] hair stylists
+            and @Model.Counts["nails"] nail artists are available in @Model.City this week.
+        </p>
+    </div>
+    <a class="btn b-line" href="@Url.Action("Index", "Search")">
+        <i class="bi bi-geo-alt"></i>
+        @(!string.IsNullOrEmpty(me.Address) ? me.Address.Split(',')[0] : Model.City), @Model.City
+    </a>
+</div>
+
+<form method="GET" action="@Url.Action("Index", "Search")" class="card"
+      style="margin-top:22px;display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:18px;align-items:end">
+    <div class="field" style="margin:0">
+        <label>Service</label>
+        <div class="input"><i class="bi bi-stars"></i><input type="text" name="service" placeholder="Bridal makeup, lashes, nails…"></div>
+    </div>
+    <div class="field" style="margin:0">
+        <label>City</label>
+        <div class="input">
+            <i class="bi bi-geo-alt"></i>
+            <select name="city">
+                @foreach (var c in GlowMeOptions.Cities)
+                {
+                    <option value="@c" selected="@(c == Model.City)">@c</option>
+                }
+            </select>
+            <i class="bi bi-chevron-down"></i>
+        </div>
+    </div>
+    <div class="field" style="margin:0">
+        <label>Date</label>
+        <div class="input"><i class="bi bi-calendar3"></i><input type="date" name="date" min="@DateTime.Today.ToString("yyyy-MM-dd")"></div>
+    </div>
+    <button class="btn b-plum" style="height:52px"><i class="bi bi-search"></i> Search</button>
+</form>
+
+<div class="sec-t" style="margin-top:34px">
+    <h3>Browse by category</h3>
+    <a href="@Url.Action("Index", "Search")" style="font-size:13px;color:var(--rose);font-weight:700">See all services</a>
+</div>
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:18px">
+    @foreach (var cat in Model.Categories)
+    {
+        <a class="card" href="@Url.Action("Index", "Search", new { category = cat.Category.CategoryID })" style="padding:0;overflow:hidden">
+            <img src="@Url.Content(cat.Category.PictureUrl())" style="width:100%;height:132px" alt="@cat.Category.CategoryName">
+            <div style="padding:14px 16px 16px">
+                <b style="font-size:15.5px">@cat.Category.CategoryName</b>
+                <div style="font-size:12.5px;color:var(--plum-50);margin-top:4px">
+                    @cat.ProviderCount @(cat.ProviderCount == 1 ? "provider" : "providers")@(cat.MinPrice is not null ? " · from SAR " + cat.MinPrice.Value.ToString("N0", CultureInfo.InvariantCulture) : "")
+                </div>
+            </div>
+        </a>
+    }
+</div>
+
+<div class="sec-t" style="margin-top:34px">
+    <h3>Recommended for you</h3>
+
+    <span style="font-size:13px;color:var(--plum-50)">@Model.RecBasis</span>
+</div>
+@if (Model.Recommended.Count > 0)
+{
+    foreach (var p in Model.Recommended)
+    {
+        @await Html.PartialAsync("_ProviderRow", new ProviderRowModel { Provider = p, Customer = me })
+    }
+}
+else
+{
+    <div class="empty">
+        <div class="ic"><i class="bi bi-search"></i></div>
+        <h3>No providers in @Model.City yet</h3>
+        <p>Try searching in a nearby city.</p>
+    </div>
+}

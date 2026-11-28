@@ -1,0 +1,271 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.ViewModels.Customer
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Customer.BookingShowViewModel
+@{
+    Layout = "_CustomerLayout";
+
+    var booking = Model.Booking;
+    var deadline = Model.Deadline;
+    var p = booking.Provider!;
+
+    ViewData["title"] = booking.Ref();
+    ViewData["active"] = "My bookings";
+
+    var start = Fmt.Time(booking.StartTime);
+    var end = Fmt.Time(booking.EndTime);
+    var startDt = booking.BookingDate.Date.Add(booking.StartTime);
+    var hoursBefore = (startDt - DateTime.Now).TotalHours;
+    var freeRefund = hoursBefore >= 24;
+    var status = booking.BookingStatus;
+    var canModify = status is "Pending" or "Accepted";
+
+    var deposit = booking.Payments.FirstOrDefault(pay =>
+        (pay.PaymentType == "Deposit" || pay.PaymentType == "Full payment") && pay.PaymentStatus == "Paid");
+
+    var avatarUrl = Img.Url(p.ProfilePhotoURL);
+
+    var stepIndex = status switch { "Pending" => 1, "Accepted" => 2, "Completed" => 3, _ => 1 };
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var anyError = ViewData.ModelState.Any(e => e.Value!.Errors.Count > 0);
+}
+
+<div class="crumbs">
+    Home <i class="bi bi-chevron-right" style="font-size:10px"></i>
+    My bookings <i class="bi bi-chevron-right" style="font-size:10px"></i> <b>@booking.Ref()</b>
+</div>
+@if (TempData["flash"] is string flash)
+{
+    <div class="banner g"><i class="bi bi-check-circle-fill"></i><div>@flash</div></div>
+}
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <h1 class="h-page">@string.Join(" + ", booking.Services.Select(s => s.ServiceName))</h1>
+        <p class="sub">
+            Booking @booking.Ref() · requested on @booking.CreatedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            at @booking.CreatedAt.ToString("HH:mm")
+        </p>
+    </div>
+    @if (status == "Pending")
+    {
+        <span class="pill-status s-pending" style="font-size:13px;padding:9px 18px">
+            <i class="bi bi-hourglass-split"></i> Waiting for @p.FirstName() to accept
+        </span>
+    }
+    else
+    {
+        @await Html.PartialAsync("_Status", new StatusModel
+        {
+            Status = status,
+            Shell = "customer",
+            Label = status == "Rejected" ? "Rejected" : null,
+        })
+    }
+</div>
+
+<div class="cols-book">
+    <div>
+        <div class="card">
+            <div class="tl">
+                <div class="st @(stepIndex >= 1 ? "on" : "")"><div class="d"><i class="bi bi-check-lg"></i></div>Requested</div><div class="ln"></div>
+                <div class="st @(stepIndex >= 2 ? "on" : "")"><div class="d">@if (stepIndex > 2) { <i class="bi bi-check-lg"></i> } else { @:2 }</div>Accepted</div><div class="ln"></div>
+                <div class="st @(stepIndex >= 3 ? "on" : "")"><div class="d">3</div>Completed</div>
+            </div>
+            @if (status == "Pending")
+            {
+                <div class="banner n">
+                    <i class="bi bi-clock-history"></i>
+                    <div>
+                        <b>@p.FirstName() usually replies quickly</b>
+                        If she does not reply before @deadline.ToString("dddd HH:mm", CultureInfo.InvariantCulture),
+                        the request is cancelled automatically and your deposit is returned.
+                    </div>
+                </div>
+            }
+            else if (status == "Accepted")
+            {
+                <div class="banner g">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <div><b>@p.FirstName() accepted your booking</b>See you on @Fmt.LongDate(booking.BookingDate) at @start.</div>
+                </div>
+            }
+            else if (status == "Rejected")
+            {
+                <div class="banner e"><i class="bi bi-x-octagon-fill"></i><div><b>This request was not accepted</b>@booking.CancellationReason</div></div>
+            }
+            else if (status == "Cancelled")
+            {
+                <div class="banner n"><i class="bi bi-x-circle"></i><div><b>This booking was cancelled</b>@booking.CancellationReason</div></div>
+            }
+        </div>
+        <div class="card" style="margin-top:20px">
+            <h3>Appointment</h3>
+            <div style="display:flex;justify-content:space-between;font-size:14px;padding:11px 0;border-bottom:1px solid var(--line-2)">
+                <span style="color:var(--plum-70)">Date and time</span><b>@Fmt.LongDate(booking.BookingDate) · @start – @end</b>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;padding:11px 0;border-bottom:1px solid var(--line-2)">
+                <span style="color:var(--plum-70)">Services</span>
+                <b>@string.Join(" + ", booking.Services.Select(s => s.ServiceName + " (" + s.DurationMinutes + " min)"))</b>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;padding:11px 0;border-bottom:1px solid var(--line-2)">
+                <span style="color:var(--plum-70)">Location</span><b>@booking.LocationType · @booking.LocationAddress</b>
+            </div>
+            @if (!string.IsNullOrEmpty(booking.Notes))
+            {
+                <div style="display:flex;justify-content:space-between;font-size:14px;padding:11px 0;border-bottom:1px solid var(--line-2)">
+                    <span style="color:var(--plum-70)">Notes</span><b>@booking.Notes</b>
+                </div>
+            }
+            <div style="display:flex;gap:12px;margin-top:22px;flex-wrap:wrap">
+                @if (canModify)
+                {
+                    <a class="btn b-line" href="@Url.Action("RescheduleForm", "CustomerBooking", new { booking = booking.BookingID })">
+                        <i class="bi bi-calendar2-event"></i> Request another date
+                    </a>
+                    <button class="btn b-line" style="color:var(--danger);border-color:#EED6D9" data-gm-open="cancelDlg">
+                        <i class="bi bi-x-circle"></i> Cancel booking
+                    </button>
+                }
+                @if (status == "Completed" && booking.Review is null)
+                {
+                    <a class="btn b-plum" href="@Url.Action("Create", "CustomerReview", new { booking = booking.BookingID })">
+                        <i class="bi bi-pencil"></i> Add your review
+                    </a>
+                }
+                @if (status is "Rejected" or "Cancelled")
+                {
+                    <a class="btn b-plum" href="@Url.Action("Show", "ProviderProfile", new { provider = p.ProviderID })">
+                        Book again with @p.FirstName()
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+    <div>
+        <aside class="card sum">
+            <h3>Payment</h3>
+            <div class="money" style="margin-top:14px">
+                @foreach (var bs in booking.BookingServices)
+                {
+                    <div class="r"><span>@bs.Service?.ServiceName</span><span>SAR @bs.PriceAtBooking.ToString("N2", CultureInfo.InvariantCulture)</span></div>
+                }
+                @if (deposit is not null)
+                {
+                    <div class="r">
+                        <span>
+                            @(deposit.PaymentType == "Deposit" ? "Deposit paid" : "Paid in full")
+                            @deposit.PaidAt?.ToString("d MMM", CultureInfo.InvariantCulture) · @deposit.PaymentMethod
+                        </span>
+                        <span>− SAR @deposit.Amount.ToString("N2", CultureInfo.InvariantCulture)</span>
+                    </div>
+                }
+                <div class="r big">
+                    <span>@(booking.RemainingAmount() > 0.009m ? "Due after the service" : "Nothing left to pay")</span>
+                    <span>SAR @booking.RemainingAmount().ToString("N2", CultureInfo.InvariantCulture)</span>
+                </div>
+            </div>
+            @if (booking.RemainingAmount() > 0.009m && status == "Accepted")
+            {
+                <a class="btn b-plum wide" style="margin-top:14px"
+                   href="@Url.Action("PayRemaining", "CustomerBooking", new { booking = booking.BookingID })">
+                    <i class="bi bi-wallet2"></i> Pay the rest online
+                </a>
+            }
+            <a class="btn b-line wide" style="margin-top:10px"
+               href="@Url.Action("Receipt", "CustomerBooking", new { booking = booking.BookingID })"
+               target="_blank" rel="noopener"><i class="bi bi-receipt"></i> View receipt</a>
+        </aside>
+        <aside class="card" style="margin-top:20px">
+            <h3 style="font-size:18px">Your provider</h3>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
+                @if (avatarUrl is not null)
+                {
+                    <img src="@Url.Content(avatarUrl)" style="width:52px;height:52px;border-radius:50%" alt="">
+                }
+                else
+                {
+                    @await Html.PartialAsync("_Avatar", new AvatarModel { Name = p.FullName, Size = 52 })
+                }
+                <div>
+                    <b style="font-size:14.5px">@p.BusinessName</b>
+                    <div class="stars">
+                        @await Html.PartialAsync("_Stars", new StarsModel
+                        {
+                            Rating = p.AverageRating ?? 0,
+                            Label = (p.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)
+                                    + " · " + p.VisibleReviewCount() + " reviews",
+                        })
+                    </div>
+                </div>
+            </div>
+            <a class="btn b-plum wide" style="margin-top:16px" href="#" data-gm-chat-open="@p.ProviderID">
+                <i class="bi bi-chat-dots"></i> Message @p.FirstName()
+            </a>
+        </aside>
+    </div>
+</div>
+
+@if (canModify)
+{
+    <div class="scrim gm-dialog" id="cancelDlg" hidden>
+        <div class="dlg">
+            <form method="POST" action="@Url.Action("Cancel", "CustomerBooking", new { booking = booking.BookingID })">
+                @Html.AntiForgeryToken()
+                <h3>Cancel this booking? <button type="button" class="x" data-gm-close><i class="bi bi-x-lg"></i></button></h3>
+                <p style="font-size:14px;color:var(--plum-70);margin-top:10px">
+                    @p.FirstName() will be notified straight away and the @start slot goes back to other customers.
+                </p>
+                @if (freeRefund)
+                {
+                    <div class="banner g">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <div>
+                            <b>Your deposit of SAR @((deposit?.Amount ?? booking.DepositAmount()).ToString("N2", CultureInfo.InvariantCulture)) is refunded in full</b>
+                            You are cancelling more than 24 hours before the appointment, so no fee applies.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="banner n">
+                        <i class="bi bi-exclamation-circle"></i>
+                        <div><b>Your deposit is not refunded</b>It is not refunded because you are cancelling less than 24 hours before the appointment.</div>
+                    </div>
+                }
+                <div style="margin-top:20px">
+                    <label style="display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--plum-50);margin-bottom:10px">
+                        Why are you cancelling?
+                    </label>
+                    @if (Err("reason") is string reasonErr)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@reasonErr</span></div>
+                    }
+                    @foreach (var r in CancelBookingViewModel.Reasons)
+                    {
+                        <label class="rsn">
+                            <input class="gm-input" type="radio" name="reason" value="@r" required>
+                            <span class="radio"></span> @r
+                        </label>
+                    }
+                    <textarea class="ta @(Err("reason_other") is not null ? "err" : "")" name="reason_other" maxlength="300"
+                              style="margin-top:12px"
+                              placeholder="Tell us a little more (needed if you chose Another reason)"></textarea>
+                    @if (Err("reason_other") is string otherErr)
+                    {
+                        <div class="hint e"><i class="bi bi-exclamation-circle"></i><span>@otherErr</span></div>
+                    }
+                </div>
+                <div style="display:flex;gap:12px;margin-top:24px">
+                    <button type="button" class="btn b-line" style="flex:1" data-gm-close>Keep my booking</button>
+                    <button type="submit" class="btn b-danger" style="flex:1">Yes, cancel it</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @if (anyError)
+    {
+        <script>document.getElementById('cancelDlg').hidden=false;</script>
+    }
+}

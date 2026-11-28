@@ -1,0 +1,145 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Views.Shared
+@model GlowMe.Controllers.Provider.ProviderDashboardViewModel
+@{
+    Layout = "_ProviderLayout";
+    ViewData["title"] = "Dashboard";
+    ViewData["active"] = "Dashboard";
+
+    var me = Model.Me;
+}
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+        <span class="kicker">@await Html.PartialAsync("_Sparkle", "sparkle") @DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture)</span>
+        <h1 class="h-page" style="margin-top:10px">@Model.Greeting, @me.FirstName()</h1>
+        <p class="sub">
+            @Model.Pending @(Model.Pending == 1 ? "request" : "requests") @(Model.Pending == 1 ? "is" : "are")
+            waiting for your answer and @Model.TomorrowCount appointments are booked for tomorrow.
+        </p>
+    </div>
+    <div style="display:flex;gap:10px">
+        <a class="btn b-line" href="@Url.Action("Index", "ProviderEarnings")"><i class="bi bi-graph-up-arrow"></i> This month's report</a>
+        <a class="btn b-plum" href="@Url.Action("Index", "ProviderRequest")"><i class="bi bi-inbox"></i> Review @Model.Pending requests</a>
+    </div>
+</div>
+<div class="kpis">
+    <div class="kpi gm-kpi-center">
+        <div class="top">
+            <span class="ic"><i class="bi bi-inbox"></i></span>
+            @if (Model.Pending > 0)
+            {
+                <span class="chip warn">Needs action</span>
+            }
+        </div>
+        <div class="n">@Model.Pending</div><div class="l">Pending requests</div>
+    </div>
+    <div class="kpi gm-kpi-center">
+        <div class="top"><span class="ic"><i class="bi bi-calendar2-check"></i></span></div>
+        <div class="n">@Model.TomorrowCount</div><div class="l">Appointments tomorrow</div>
+    </div>
+    <div class="kpi dark gm-kpi-center">
+        <div class="top"><span class="ic"><i class="bi bi-cash-coin"></i></span></div>
+        <div class="n">SAR @Model.Earnings.ToString("N0", CultureInfo.InvariantCulture)</div>
+        <div class="l">Earned in @DateTime.Today.ToString("MMMM", CultureInfo.InvariantCulture) · after 10% commission</div>
+    </div>
+    <div class="kpi gm-kpi-center">
+        <div class="top"><span class="ic"><i class="bi bi-star"></i></span><span class="chip">@Model.ReviewCount reviews</span></div>
+        <div class="n">@((me.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture))</div><div class="l">Average rating</div>
+    </div>
+</div>
+
+@{
+    ViewData["chartTitle"] = "Your last six months";
+    ViewData["chartSub"] = "Net earnings after the 10% commission";
+}
+@await Html.PartialAsync("_Chart", new ChartModel
+{
+    Id = "provChart",
+    Type = "bar",
+    Labels = Model.Chart.Labels,
+    Series = new List<ChartSeries>
+    {
+        new() { Label = "Net earnings (SAR)", Data = Model.Chart.Net },
+        new() { Label = "Completed bookings", Data = Model.Chart.Bookings.Select(b => (decimal)b).ToList() },
+    },
+})
+
+<div class="cols2">
+    <div>
+        <div class="card">
+            <div class="sec-t"><h3>Requests waiting for you</h3><span class="chip warn"><i class="bi bi-clock"></i> Answer within 24 hours</span></div>
+            @if (Model.Requests.Count > 0)
+            {
+                foreach (var req in Model.Requests)
+                {
+                    @await Html.PartialAsync("_Req", req)
+                }
+            }
+            else
+            {
+                <div class="empty" style="box-shadow:none;background:transparent">
+                    <div class="ic"><i class="bi bi-inbox"></i></div><h3>No pending requests</h3><p>You are all caught up.</p>
+                </div>
+            }
+        </div>
+    </div>
+    <div>
+        <div class="card">
+            <div class="sec-t">
+                <h3>Tomorrow · @DateTime.Today.AddDays(1).ToString("ddd d MMM", CultureInfo.InvariantCulture)</h3>
+                <a href="@Url.Action("Index", "ProviderSchedule")" style="font-size:13px;color:var(--rose);font-weight:700">Full schedule</a>
+            </div>
+            @if (Model.TomorrowRows.Count > 0)
+            {
+                foreach (var b in Model.TomorrowRows)
+                {
+                    var cu = b.Customer!;
+                    var cu2 = Img.Url(cu.ProfilePhotoURL);
+                    var dur = (int)(b.EndTime - b.StartTime).TotalMinutes;
+                    <div class="tl-row">
+                        <div class="tl-time">@Fmt.Time(b.StartTime)<small>@dur min</small></div>
+                        <div class="tl-bar ok"></div>
+                        @if (cu2 is not null)
+                        {
+                            <img src="@Url.Content(cu2)" alt="">
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_Avatar", new AvatarModel { Name = cu.FullName, Size = 42 })
+                        }
+                        <div>
+                            <b>@string.Join(" + ", b.Services.Select(s => s.ServiceName))</b>
+                            <span>@cu.FullName · @(b.LocationType == "Customer home" ? "customer home" : "your studio")</span>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <p style="color:var(--plum-50);font-size:14px">No appointments tomorrow.</p>
+            }
+        </div>
+        <div class="card" style="margin-top:22px">
+            <div class="sec-t">
+                <h3 style="font-size:18px">Latest activity</h3>
+                <a href="@Url.Action("Index", "ProviderNotification")" style="font-size:12.5px;color:var(--rose);font-weight:700">See all</a>
+            </div>
+            @if (Model.Activity.Count > 0)
+            {
+                foreach (var n in Model.Activity)
+                {
+                    <div class="nrow">
+                        @await Html.PartialAsync("_NotifIcon", n.NotificationType)
+                        <div><b>@n.NotificationType</b><p>@n.Message</p><div class="t">@Fmt.RelativeDay(n.CreatedAt)</div></div>
+                    </div>
+                }
+            }
+            else
+            {
+                <p style="color:var(--plum-50);font-size:14px">No activity yet.</p>
+            }
+        </div>
+    </div>
+</div>

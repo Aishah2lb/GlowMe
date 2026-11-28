@@ -1,0 +1,85 @@
+@using System.Globalization
+@using GlowMe.Support
+@using GlowMe.Support.Services
+@using GlowMe.Views.Shared
+@inject SlotService Slots
+@model ProviderRowModel
+@{
+    var p = Model.Provider;
+    var cats = p.ActiveCategoryNames().ToList();
+    var thumbs = p.NewestPortfolio(3).ToList();
+
+    var dist = Model.Customer is not null
+        ? p.DistanceFrom(
+            Model.Customer.Latitude is not null ? (double)Model.Customer.Latitude : null,
+            Model.Customer.Longitude is not null ? (double)Model.Customer.Longitude : null)
+        : null;
+
+    var active = p.ActiveServices().ToList();
+    var minDur = active.Count > 0 ? active.Min(s => s.DurationMinutes) : 0;
+    var next = Slots.NextFreeSlot(p, minDur);
+    var isTop = Model.TopRated ?? ((p.AverageRating ?? 0) >= 4.8m);
+    var catImages = GlowMeOptions.CategoryImages;
+}
+<article class="prow">
+    <img src="@Url.Content(p.CardImage() ?? "~/img/categories/makeup.jpeg")" alt="@p.BusinessName">
+    <div class="body">
+        <div style="display:flex;align-items:center;gap:10px">
+            <h3><a href="@Url.Action("Show", "ProviderProfile", new { provider = p.ProviderID })">@p.BusinessName</a></h3>
+            @if (isTop)
+            {
+                <span class="chip rose">Top rated</span>
+            }
+        </div>
+        <div class="who">
+            @p.FullName · @p.District()@(dist is not null ? " · " + dist + " km away" : "")
+        </div>
+        <div class="stars" style="margin-top:8px">
+            @await Html.PartialAsync("_Stars", new StarsModel
+            {
+                Rating = p.AverageRating ?? 0,
+                Label = (p.AverageRating ?? 0).ToString("N1", CultureInfo.InvariantCulture)
+                        + " (" + p.VisibleReviewCount() + " reviews)",
+            })
+        </div>
+        <div style="display:flex;gap:7px;margin-top:12px">
+            @foreach (var cn in cats.Take(2))
+            {
+                <span class="chip">@cn</span>
+            }
+            @if (p.OffersHomeService)
+            {
+                <span class="chip">Home visits</span>
+            }
+            else
+            {
+                <span class="chip">Studio only</span>
+            }
+        </div>
+        <div class="thumbs">
+            @foreach (var t in thumbs)
+            {
+                <img src="@Url.Content(t.Url())" alt="Work">
+            }
+            @for (var i = thumbs.Count; i < 3; i++)
+            {
+                var name = cats.ElementAtOrDefault(i - thumbs.Count) ?? cats.FirstOrDefault() ?? "Makeup";
+                var file = catImages.TryGetValue(name, out var f) ? f : "makeup.jpeg";
+                <img src="@Url.Content("~/img/categories/" + file)" alt="Work">
+            }
+        </div>
+    </div>
+    <div class="side">
+        <div>
+            <div class="from">Starting from <b>SAR @((p.MinActivePrice() ?? 0).ToString("N0", CultureInfo.InvariantCulture))</b></div>
+            @if (next is not null)
+            {
+                <div style="font-size:12px;color:var(--ok);margin-top:8px">
+                    <i class="bi bi-clock"></i> Next free slot: @Fmt.RelativeDay(next.Date) @next.Time
+                </div>
+            }
+        </div>
+        <a class="btn b-plum" style="justify-content:center"
+           href="@Url.Action("Show", "ProviderProfile", new { provider = p.ProviderID })">View profile</a>
+    </div>
+</article>
