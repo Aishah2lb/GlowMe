@@ -1,0 +1,133 @@
+/* GlowMe — real form controls for the drawn ones (all four shells).
+   The prototypes draw fields as <div class="input"><span class="val|ph">…</span></div>, and draw
+   check boxes, radios, option cards, payment methods, service rows, tags, time slots, tabs and the
+   price range with <span>/<div>. This file lets real <input>s drive exactly those drawn states.
+   Every "on / sel / focus / err" value below is copied from the shell's own rule — NO new look.
+   Load after the shell stylesheet, before gm-responsive.css. */
+
+/* 0. app pages fill the window (the prototypes are fixed 960/900 px artboards) */
+.shell{min-height:100vh}
+
+/* 1. text fields: <div class="input"> <i class="bi … lead-ic"></i> <input …> <i class="tail"></i> </div> */
+.input input,.input select,.input textarea{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;
+  font:inherit;font-weight:500;color:var(--plum);padding:0}
+.input input::placeholder,.input textarea::placeholder{color:#B6A8AF;font-weight:400;opacity:1}
+.input select{appearance:none;-webkit-appearance:none;cursor:pointer}
+.input select:invalid{color:#B6A8AF;font-weight:400}
+.input:focus-within{border-color:var(--plum);box-shadow:0 0 0 4px rgba(48,35,45,.08)}          /* = .input.focus */
+.input.err:focus-within{border-color:var(--danger);box-shadow:0 0 0 4px rgba(168,84,92,.10)}
+.input.dis input{color:var(--plum-50)}
+/* textarea drawn as <div class="ta"> → <textarea class="ta"> */
+textarea.ta{display:block;width:100%;font:inherit;font-size:14px;color:var(--plum);outline:0;resize:vertical}
+textarea.ta::placeholder{color:#B6A8AF;opacity:1}
+textarea.ta:focus{border-color:var(--plum);box-shadow:0 0 0 4px rgba(48,35,45,.08)}
+textarea.ta.err{border-color:var(--danger);background:var(--danger-bg)}                           /* same values as .input.err */
+/* search boxes drawn as text (.mini-search, .tsearch, landing .sfield) */
+.mini-search input,.tsearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;color:var(--plum)}
+.mini-search input::placeholder,.tsearch input::placeholder{color:var(--plum-50);opacity:1}
+.sfield select,.sfield input{border:0;outline:0;background:transparent;font:inherit;color:inherit;padding:0;width:100%;
+  appearance:none;-webkit-appearance:none;cursor:pointer;min-width:0}
+.sfield .val.ph select,.sfield .val.ph input{font-weight:500}
+.sfield .val.ph input::placeholder{color:var(--plum-50);opacity:1}
+button.go{border:0;cursor:pointer}
+
+/* 2. the real input sits inside the <label>, invisible but focusable */
+.gm-input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+label.check,label.opt,label.rsn,label.pm,label.srv,label.tag,label.slot,label.opt-row{cursor:pointer;position:relative}
+label.opt,label.rsn,label.srv{margin-bottom:12px}
+label.rsn{margin-bottom:10px}
+
+/* 3. check box (.box.on) */
+.gm-input:checked + .box{background:var(--plum);border-color:var(--plum);color:#fff}
+.gm-input:focus-visible + .box,.gm-input:focus-visible ~ .radio{outline:2px solid var(--rose);outline-offset:2px}
+
+/* 4. radio (.radio.on) — the dot is 50 % of the circle as in the auth and customer shells; provider shell 11 px */
+.gm-input:checked ~ .radio{border-color:var(--plum)}
+.gm-input:checked ~ .radio:after{content:"";width:50%;height:50%;border-radius:50%;background:var(--plum)}
+.shell .gm-input:checked ~ .radio:after{width:11px;height:11px}
+
+/* 5. option cards — .opt.sel / .rsn.sel / .pm.sel / .srv.on / .tag.on / .slot.on
+      (the server also prints the class from old() so the state is right without :has() support) */
+.opt:has(.gm-input:checked){border-color:var(--plum);box-shadow:var(--sh-s)}
+.opt:has(.gm-input:checked) .ic{background:var(--plum);color:#fff}
+.rsn:has(.gm-input:checked){border-color:var(--plum)}
+.pm:has(.gm-input:checked){border-color:var(--plum);box-shadow:var(--sh-s)}
+.srv:has(.gm-input:checked){border-color:var(--plum);background:#fff;box-shadow:var(--sh-s)}
+.tag:has(.gm-input:checked){background:var(--plum);border-color:var(--plum);color:#fff}
+.tag:not(.on):not(:has(.gm-input:checked)) > i.bi-check-lg{display:none}
+.slot:has(.gm-input:checked){background:var(--plum);border-color:var(--plum);color:#fff}
+.slot:has(.gm-input:disabled){cursor:not-allowed}
+:is(.opt,.rsn,.pm,.srv,.tag,.slot):has(.gm-input:focus-visible){outline:2px solid var(--rose);outline-offset:2px}
+
+/* 6. links drawn as spans: provider-profile tabs, My bookings segment, calendar days */
+.tabs a{padding-bottom:13px}
+.tabs a.on{color:var(--plum);box-shadow:inset 0 -2.5px 0 var(--plum)}
+.seg a{padding:9px 20px;border-radius:var(--pill);font-size:13.5px;font-weight:700;color:var(--plum-70)}
+.seg a.on{background:#fff;color:var(--plum);box-shadow:var(--sh-s)}
+a.day{color:inherit}
+a.day.on{color:#fff}
+
+/* 7. buttons rendered as <button> instead of <a> */
+button.btn{cursor:pointer;font-family:inherit}
+button.btn:disabled{cursor:not-allowed}
+.btn.load{pointer-events:none}
+
+/* 8. price range (UC1-02/03): two native range inputs over the drawn track */
+.range{touch-action:none}
+.range input[type=range]{position:absolute;left:0;right:0;top:-6px;width:100%;height:17px;margin:0;background:none;
+  -webkit-appearance:none;appearance:none;pointer-events:none;opacity:0}
+.range input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;pointer-events:auto;cursor:pointer}
+.range input[type=range]::-moz-range-thumb{width:17px;height:17px;pointer-events:auto;cursor:pointer;border:0}
+
+/* 9. dialogs reuse .scrim + .dlg; as a real overlay they are fixed and hidden until opened */
+.scrim.gm-dialog{position:fixed;inset:0;z-index:1050;overflow-y:auto;padding:70px 16px}
+.scrim.gm-dialog[hidden]{display:none}
+.dlg .x{cursor:pointer;background:none;border:0;padding:0}
+
+/* 10. user menu under .me (log out, profile) — no prototype; built from the shell's tokens */
+.me{position:relative;cursor:pointer}
+.gm-menu{position:absolute;top:calc(100% + 12px);right:0;min-width:220px;z-index:1040;background:#fff;
+  border-radius:var(--r);box-shadow:var(--sh-l);padding:8px}
+.gm-menu[hidden]{display:none}
+.gm-menu a,.gm-menu button{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border-radius:12px;
+  font-size:14px;font-weight:600;color:var(--plum);background:none;border:0;text-align:left;font-family:inherit}
+.gm-menu a:hover,.gm-menu button:hover{background:var(--rose-12)}
+.gm-menu hr{margin:6px 0;border:0;border-top:1px solid var(--line-2);opacity:1}
+
+/* 11. notifications panel for the customer bar — the provider shell's .panel/.nrow rules, verbatim
+       (UI/04 lines 202–211), so the customer bell opens the same panel */
+.bar .pos{position:relative}
+.bar .panel{position:absolute;right:-20px;top:52px;width:412px;background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-l);padding:20px 22px;z-index:9}
+.bar .nrow{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--line-2)}
+.bar .nrow:last-child{border-bottom:none}
+.bar .nrow .ic{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.bar .nrow .ic.rose{background:var(--rose-12);color:var(--rose)} .bar .nrow .ic.ok{background:var(--ok-bg);color:var(--ok)}
+.bar .nrow .ic.warn{background:var(--warn-bg);color:var(--warn)}
+.bar .nrow b{font-size:13.5px;display:block} .bar .nrow p{font-size:12.5px;color:var(--plum-70);line-height:1.5;margin-top:2px}
+.bar .nrow .t{font-size:11.5px;color:var(--plum-50);margin-top:4px}
+.bar .unread{background:var(--rose-12);border-radius:var(--r);margin:0 -10px;padding:13px 10px}
+.panel[hidden]{display:none}
+
+/* 12. initials avatar when a profile has no photo (ProfilePhotoURL NULL) — same size as the <img> it replaces */
+.gm-av{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--rose-25);color:var(--plum);
+  font-family:var(--serif);font-weight:600;flex:none;text-transform:uppercase;line-height:1}
+
+/* 13. star rating input for the review form (no prototype — the .stars colour) */
+.gm-stars{display:inline-flex;flex-direction:row-reverse;gap:6px}
+.gm-stars label{font-size:28px;color:var(--line);cursor:pointer;margin:0;line-height:1}
+.gm-stars .gm-input:checked ~ label,.gm-stars label:hover,.gm-stars label:hover ~ label{color:var(--rose)}
+
+/* 14. file inputs (portfolio photo, profile photo) inside a drawn button */
+.gm-file{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+label.btn{cursor:pointer;margin:0}
+
+/* Upload tile — a visible drop target for a document, not a bare file input. */
+.field label.gm-upload,.gm-upload{display:flex;text-transform:none;letter-spacing:normal;font-weight:400;color:var(--plum);margin-bottom:0;align-items:center;gap:14px;padding:16px 18px;border:1.5px dashed var(--line-2);border-radius:var(--r-md,18px);background:var(--sand-25,#F7F1EC);cursor:pointer;transition:border-color .18s ease,background .18s ease}
+.gm-upload:hover{border-color:var(--plum);background:#fff}
+.gm-upload.err{border-color:var(--danger);background:var(--danger-bg)}
+.gm-upload.has{border-style:solid;border-color:var(--ok);background:#fff}
+.gm-upload .ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;color:var(--plum);flex:none;box-shadow:var(--sh-s)}
+.gm-upload.has .ic{background:var(--ok-bg);color:var(--ok)}
+.gm-upload .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gm-upload .tx b{font-size:14px;font-weight:700;letter-spacing:normal;text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-upload .tx span{font-size:12.5px;color:var(--plum-50);font-weight:500;letter-spacing:normal;text-transform:none}

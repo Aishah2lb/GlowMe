@@ -1,0 +1,7 @@
+# Uploaded images live here (served directly from public/ - no storage:link needed).
+# Keep the folders, ignore the uploads themselves.
+*
+!.gitignore
+!categories/
+!portfolio/
+!profiles/
